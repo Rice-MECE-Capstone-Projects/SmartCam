@@ -40,16 +40,15 @@ Alongside core SLAM and sensor-fusion validation, the project includes active si
 ## 2. System Architecture
 
 <p align="center">
-  <img src="images/system_pipeline.png" alt="SmartCam System Architecture Pipeline" width="800">
+  <img src="images/overall_system.png" alt="SmartCam System Architecture Pipeline" width="800">
 </p>
 
 **Data flow per car:**
-1. LiDAR + Wheel Encoder + IMU → Kalman Filter → SLAM Toolbox
-2. SLAM Toolbox (GTSAM backend) → local 2D occupancy grid + pose-graph
-3. YOLOv8n + RealSense depth → 3D obstacle coordinates → ROS 2 costmap
-4. HC-SR04 → TTC check → AEB motor override (if TTC < threshold)
-5. Compressed pose-graph → Tailscale VPN → Zenoh → Central server
-6. Server merges maps → broadcasts global map → Nav2 path planning
+1. Sensor Data: Raw streams from LiDAR (distance), wheel encoders (displacement), IMU (orientation and motion), and depth camera (landmark sensing).
+2. Optimized 2D Map & Collaborative SLAM Mapping: Local 2D SLAM and EKF sensor fusion build local maps/pose-graphs on each car, while shared map/pose data over Tailscale + Zenoh supports multi-agent map merging into a globally consistent 2D map.
+3. Reinforcement Learning (Gazebo / ROS 2): PPO local-navigation policy trained and evaluated in simulation for obstacle detection, collision avoidance, and goal reaching.
+4. VLA Pipeline (Offline / Simulation): RGB camera + text goal inputs with SmolVLA trained on teacher demonstrations to predict 2D velocity commands `[v, ω]`, paired with LiDAR stop/safety protection (`VLA Shield` planned).
+7. Server merges maps → broadcasts global map → Nav2 path planning
 
 ---
 
