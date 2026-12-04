@@ -228,10 +228,10 @@ Drive the car around to build the SLAM map. Use arrow keys as instructed in the 
 
 | Metric | Value |
 |---|---|
-| Ground-truth perimeter loop ($70+50+70+50\text{ in}$) | $240.0\,\text{in}$ ($6.096\,\text{m}$) |
-| `/odometry/filtered` (EKF) integrated length & APE | $6.0752\,\text{m}$ ($239.18\,\text{in}$) · **$0.341\%$ APE** |
-| `/odom_raw` integrated length & APE | $5.6483\,\text{m}$ ($222.37\,\text{in}$) · **$7.345\%$ APE** |
-| Active encoder bursts ($4\,\text{Hz}$, $v = 0.21\,\text{m/s}$) | $28.7\,\text{s}$ ($8.4+6.4+7.7+6.2\,\text{s}$) → $d_{\text{calc}} = 6.027\,\text{m}$ ($237.28\,\text{in}$) |
+| Ground-truth perimeter loop (70 + 50 + 70 + 50 in) | 240.0 in (6.096 m) |
+| `/odometry/filtered` (EKF) integrated length & APE | 6.0752 m (239.18 in) · **0.341% APE** |
+| `/odom_raw` integrated length & APE | 5.6483 m (222.37 in) · **7.345% APE** |
+| Active encoder bursts (4 Hz, v = 0.21 m/s) | 28.7 s (8.4 + 6.4 + 7.7 + 6.2 s) → d_calc = 6.027 m (237.28 in) |
 | Zenoh bandwidth reduction vs. raw DDS | ~90% |
 | YOLOv8n confidence (cell phone, bright) | 0.90 |
 | YOLOv8n confidence (person, low-light) | 0.40 |
