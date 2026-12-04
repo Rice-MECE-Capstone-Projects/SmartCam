@@ -1,7 +1,7 @@
 # SmartCam — Autonomous Multi-Agent RC Car System
 
-> **ELEC 594 Capstone Project · Rice University · Fall 2026**  
-> **Team:** Ashley Garcia · Chen-En Lin · Youjia (Bill) Tong · Chenghao (Steve) Xiang  
+> **ELEC 594 Capstone Project · Rice University · Spring 2026**  
+> **Team:** Ashley Garcia · Mehul Goel · Youjia (Bill) Tong · Chenghao (Steve) Xiang  
 > **Mentor:** Dr. Jose R. Moreto
 
 ---
@@ -21,34 +21,33 @@
 
 ## 1. Project Overview
 
-SmartCam is a multi-agent mobile robotics project for autonomous navigation and collaborative mapping across the Rice University campus. Edge rovers run local 2D SLAM and EKF sensor fusion (wheel encoders, IMU, and LiDAR) while streaming compressed pose-graphs and map data over a Tailscale VPN and Zenoh bridge to a central Jetson Orin Nano server for GTSAM-based map merging.
+SmartCam is a collaborative SLAM (Simultaneous Localization and Mapping) framework for a fleet of autonomous RC cars. Each car builds a local 2D occupancy-grid map using onboard sensors and shares compressed pose-graphs with a central server over a Tailscale VPN. The server merges these submaps into a single globally-consistent map via GTSAM factor-graph optimization and broadcasts the result back to the fleet.
 
-Alongside core SLAM and sensor-fusion validation, the project includes active simulation and learning branches—specifically a PPO reinforcement learning local-navigation policy in Gazebo and an offline SmolVLA imitation-learning pipeline—which are evaluated separately rather than deployed as a single closed-loop autonomous stack.
+**Core capabilities:**
 
-**Core Capabilities & Branches:**
-
-| Area | Current Status / Stack |
+| Capability | Technology |
 |---|---|
-| Local SLAM & EKF sensor fusion | ROS 2 Humble + SLAM Toolbox (GTSAM) + EKF (`0.341%` APE on `240.0 in` test loop) |
-| Multi-agent map merging | Centralized Jetson Orin Nano server + GTSAM pose-graph optimization |
-| Campus wireless comms | Tailscale VPN + Zenoh ROS 2 bridge |
-| Local navigation (RL) | PPO policy trained/evaluated in ROS 2 + Gazebo simulation |
-| Imitation learning (VLA) | Gazebo/AutoTeacher + LeRobot + offline SmolVLA evaluation |
+| 2D SLAM & Localization | SLAM Toolbox + GTSAM (ROS 2 Humble) |
+| Multi-agent map merging | Centralized Jetson Orin Nano server |
+| Semantic obstacle avoidance | YOLOv8n + Intel RealSense D415 |
+| Automatic Emergency Braking | HC-SR04 ultrasonic + TTC logic |
+| Campus-wide wireless comms | Tailscale VPN + Zenoh ROS 2 bridge |
 
 ---
 
 ## 2. System Architecture
 
 <p align="center">
-  <img src="images/overall_system.png" alt="SmartCam System Architecture Pipeline" width="800">
+  <img src="images/system_pipeline.png" alt="SmartCam System Architecture Pipeline" width="800">
 </p>
 
 **Data flow per car:**
-1. Sensor Data: Raw streams from LiDAR (distance), wheel encoders (displacement), IMU (orientation and motion), and depth camera (landmark sensing).
-2. Optimized 2D Map & Collaborative SLAM Mapping: Local 2D SLAM and EKF sensor fusion build local maps/pose-graphs on each car, while shared map/pose data over Tailscale + Zenoh supports multi-agent map merging into a globally consistent 2D map.
-3. Reinforcement Learning (Gazebo / ROS 2): PPO local-navigation policy trained and evaluated in simulation for obstacle detection, collision avoidance, and goal reaching.
-4. VLA Pipeline (Offline / Simulation): RGB camera + text goal inputs with SmolVLA trained on teacher demonstrations to predict 2D velocity commands `[v, ω]`, paired with LiDAR stop/safety protection (`VLA Shield` planned).
-7. Server merges maps → broadcasts global map → Nav2 path planning
+1. LiDAR + Wheel Encoder + IMU → Kalman Filter → SLAM Toolbox
+2. SLAM Toolbox (GTSAM backend) → local 2D occupancy grid + pose-graph
+3. YOLOv8n + RealSense depth → 3D obstacle coordinates → ROS 2 costmap
+4. HC-SR04 → TTC check → AEB motor override (if TTC < threshold)
+5. Compressed pose-graph → Tailscale VPN → Zenoh → Central server
+6. Server merges maps → broadcasts global map → Nav2 path planning
 
 ---
 
@@ -228,13 +227,18 @@ Drive the car around to build the SLAM map. Use arrow keys as instructed in the 
 
 | Metric | Value |
 |---|---|
-| Ground-truth perimeter loop (70 + 50 + 70 + 50 in) | 240.0 in (6.096 m) |
-| `/odometry/filtered` (EKF) integrated length & APE | 6.0752 m (239.18 in) · **0.341% APE** |
-| `/odom_raw` integrated length & APE | 5.6483 m (222.37 in) · **7.345% APE** |
-| Active encoder bursts (4 Hz, v = 0.21 m/s) | 28.7 s (8.4 + 6.4 + 7.7 + 6.2 s) → d_calc = 6.027 m (237.28 in) |
+| AEB sensor loop latency | ~11.5 ms |
+| AEB ROS 2 handoff latency | ~0.1 ms |
+| AEB data rate | 15 Hz |
 | Zenoh bandwidth reduction vs. raw DDS | ~90% |
 | YOLOv8n confidence (cell phone, bright) | 0.90 |
 | YOLOv8n confidence (person, low-light) | 0.40 |
+| SLAM Latency — LiDAR only | ~210 ms |
+| SLAM Latency — LiDAR + Encoder | ~4700 ms |
+| SLAM CPU — LiDAR only | 94.6% |
+| SLAM CPU — LiDAR + Encoder | 55.3% |
+| SLAM Load — LiDAR only | 0.63 |
+| SLAM Load — LiDAR + Encoder | 1.24 |
 
 ---
 
