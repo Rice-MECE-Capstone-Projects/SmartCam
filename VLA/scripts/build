@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+mkdir -p build
+read -r -a gz_flags <<< "$(pkg-config --cflags --libs gazebo)"
+read -r -a sdf_flags <<< "$(pkg-config --cflags --libs sdformat9)"
+g++ -O2 -shared -fPIC src/audit.cc "${gz_flags[@]}" -std=c++17 -pthread -o build/libdoor_nav_audit.so
+g++ -O2 src/validate_xml.cc "${sdf_flags[@]}" -std=c++17 -pthread -o build/validate_xml

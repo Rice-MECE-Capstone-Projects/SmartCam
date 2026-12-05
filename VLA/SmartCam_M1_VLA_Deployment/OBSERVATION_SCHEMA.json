@@ -1,0 +1,30 @@
+{
+  "task": {
+    "field": "task",
+    "canonical_commands": ["Move to the chair.", "Move to the table.", "Move to the sofa.", "Move to the trash bin."],
+    "tokenizer": "Checkpoint policy_preprocessor.json"
+  },
+  "rgb": {
+    "field": "observation.images.front",
+    "incoming_policy_pixels": {"shape_hwc": [240, 320, 3], "dtype": "uint8", "channel_order": "RGB"},
+    "model_tensor": {"shape_chw": [3, 240, 320], "dtype": "float32", "range": [0, 1]},
+    "physical_adapter": "Validate 640x480 RGB/BGR stride, reorder BGR to RGB when necessary, and resize with area sampling",
+    "model_spatial_preprocessing": "Checkpoint resize/padding and RGB preprocessing"
+  },
+  "state": {
+    "field": "observation.state",
+    "shape": [2],
+    "observations": ["linear.x", "angular.z"],
+    "units": ["m/s", "rad/s"],
+    "frame": "base_footprint",
+    "simulation": "Gazebo rigid-body odometry",
+    "physical": "A uniquely identified RF2O node subscribed to live /scan_raw and publishing /odom_rf2o. The RF2O estimate must match the native stamp of its source LaserScan.",
+    "normalization": "Checkpoint policy_preprocessor.json and normalizer safetensors"
+  },
+  "observation_history": 1,
+  "safety_only": ["LaserScan", "physical E-stop interface availability"],
+  "native_pair_skew_max_ms": 150,
+  "freshness_max_ms": 500,
+  "physical_clock": "Native sensor stamps must be translated with a current strict SSH clock bracket",
+  "prediction_period_ms": 250
+}

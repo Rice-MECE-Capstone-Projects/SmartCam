@@ -1,0 +1,15 @@
+[Unit]
+Description=SmartCam MentorPi M1 sensors, reference/PID gateway and independent stop
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/docker exec -u ubuntu MentorPi /home/ubuntu/smartcam-m1/current/source/m1_onboard/scripts/start_runtime.sh
+ExecStop=/usr/bin/docker exec -u ubuntu MentorPi /usr/bin/python3 /home/ubuntu/smartcam-m1/current/source/m1_onboard/scripts/stop_runtime.py
+ExecStopPost=/usr/bin/docker exec -u ubuntu MentorPi /home/ubuntu/smartcam-m1/current/source/m1_onboard/scripts/run_zero.sh
+Restart=no
+TimeoutStopSec=8
+KillMode=mixed
+
+# Deliberately no Install/WantedBy: deploying or rebooting never starts motion.

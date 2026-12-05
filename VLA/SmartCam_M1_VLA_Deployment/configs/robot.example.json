@@ -1,0 +1,12 @@
+{
+  "ssid": "<verified device SSID>",
+  "wifi_interface": "<wireless interface>",
+  "campus_interface": "<other network interface>",
+  "host_key_alias": "<local known_hosts alias>",
+  "host_key_ed25519": "<independently verified SSH host fingerprint>",
+  "hostname": "<verified hostname>",
+  "ap_mac": null,
+  "board_serial_suffix": null,
+  "address": "<private hotspot IPv4 address>",
+  "lidar_forward_deg": 0
+}

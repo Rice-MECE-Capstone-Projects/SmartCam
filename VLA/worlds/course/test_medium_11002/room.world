@@ -1,0 +1,917 @@
+<sdf version="1.6">
+  <world name="door_nav_room">
+    <scene>
+      <ambient>.50 .50 .50 1</ambient>
+      <shadows>false</shadows>
+    </scene>
+    <light name="room_light" type="directional">
+      <direction>.24 .12 -1</direction>
+      <diffuse>0.991 0.991 0.991 1.0</diffuse>
+      <specular>.04 .04 .04 1</specular>
+    </light>
+    <physics type="ode" name="door_nav_ode">
+      <max_step_size>.001</max_step_size>
+      <real_time_update_rate>1000</real_time_update_rate>
+      <ode>
+        <solver>
+          <type>quick</type>
+          <iters>500</iters>
+          <sor>1.3</sor>
+        </solver>
+      </ode>
+    </physics>
+    <model name="floor">
+      <static>true</static>
+      <pose>0 0 -0.05 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>6.28 6.28 0.1</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>6.28 6.28 0.1</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.59 0.55 0.47 1</ambient>
+            <diffuse>0.59 0.55 0.47 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="lobby_floor">
+      <static>true</static>
+      <pose>-4.0 -0.33926 -0.05 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.9 2.05 0.1</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.9 2.05 0.1</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.59 0.55 0.47 1</ambient>
+            <diffuse>0.59 0.55 0.47 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="closed_back">
+      <static>true</static>
+      <pose>-4.91 -0.33926 1.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.12 2.1 2.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.12 2.1 2.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.72 1</ambient>
+            <diffuse>0.8 0.8 0.72 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="lobby_side_-1">
+      <static>true</static>
+      <pose>-4.0 0.65074 1.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.94 0.12 2.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.94 0.12 2.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.72 1</ambient>
+            <diffuse>0.8 0.8 0.72 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="side_wall_-1">
+      <static>true</static>
+      <pose>0.0 3.06 1.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>6.24 0.12 2.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>6.24 0.12 2.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.72 1</ambient>
+            <diffuse>0.8 0.8 0.72 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="lobby_side_1">
+      <static>true</static>
+      <pose>-4.0 -1.32926 1.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.94 0.12 2.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.94 0.12 2.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.72 1</ambient>
+            <diffuse>0.8 0.8 0.72 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="side_wall_1">
+      <static>true</static>
+      <pose>0.0 -3.06 1.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>6.24 0.12 2.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>6.24 0.12 2.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.72 1</ambient>
+            <diffuse>0.8 0.8 0.72 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="rear_wall">
+      <static>true</static>
+      <pose>3.06 0.0 1.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.12 6.0 2.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.12 6.0 2.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.72 1</ambient>
+            <diffuse>0.8 0.8 0.72 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="front_wall_-1">
+      <static>true</static>
+      <pose>-3.06 1.65787 1.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.12 2.68426 2.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.12 2.68426 2.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.72 1</ambient>
+            <diffuse>0.8 0.8 0.72 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="jamb_-1">
+      <static>true</static>
+      <pose>-3.06 0.28824 1.0 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.15 0.055 2.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.15 0.055 2.0</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.43 0.23 0.52 1</ambient>
+            <diffuse>0.43 0.23 0.52 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="front_wall_1">
+      <static>true</static>
+      <pose>-3.06 -1.99713 1.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.12 2.00574 2.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.12 2.00574 2.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.72 1</ambient>
+            <diffuse>0.8 0.8 0.72 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="jamb_1">
+      <static>true</static>
+      <pose>-3.06 -0.96676 1.0 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.15 0.055 2.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.15 0.055 2.0</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.43 0.23 0.52 1</ambient>
+            <diffuse>0.43 0.23 0.52 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="header">
+      <static>true</static>
+      <pose>-3.06 -0.33926 2.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.14 1.31 0.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.14 1.31 0.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.43 0.23 0.52 1</ambient>
+            <diffuse>0.43 0.23 0.52 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="open_door_panel">
+      <static>true</static>
+      <pose>-3.68 0.29274 0.98 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.18 0.045 1.96</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.18 0.045 1.96</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.43 0.23 0.52 1</ambient>
+            <diffuse>0.43 0.23 0.52 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_0_body">
+      <static>true</static>
+      <pose>0.99134 2.11663 0.1766 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.49339 0.45392 0.3532</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.49339 0.45392 0.3532</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.55 0.37 0.2 1</ambient>
+            <diffuse>0.55 0.37 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_1_body">
+      <static>true</static>
+      <pose>-0.80517 -1.19904 0.44 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.43 0.54 0.88</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.43 0.54 0.88</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.43 0.23 0.52 1</ambient>
+            <diffuse>0.43 0.23 0.52 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_1_handle">
+      <static>true</static>
+      <pose>-1.03117 -1.19904 0.48 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.025 0.1 0.035</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.025 0.1 0.035</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_2_body">
+      <static>true</static>
+      <pose>1.64244 -1.59952 0.16 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.46 0.37 0.32</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.46 0.37 0.32</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.26 0.48 0.22 1</ambient>
+            <diffuse>0.26 0.48 0.22 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_2_lid">
+      <static>true</static>
+      <pose>1.64244 -1.59952 0.33 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.48 0.39 0.02</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.48 0.39 0.02</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_3_body">
+      <static>true</static>
+      <pose>-2.55815 0.8704 0.225 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.18</radius>
+              <length>0.45</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.18</radius>
+              <length>0.45</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_4_top">
+      <static>true</static>
+      <pose>-1.72576 -1.66797 0.62 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.65 0.51 0.05</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.65 0.51 0.05</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.55 0.37 0.2 1</ambient>
+            <diffuse>0.55 0.37 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_4_leg_0">
+      <static>true</static>
+      <pose>-2.00576 -1.87297 0.3 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.055 0.055 0.6</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.055 0.055 0.6</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_4_leg_1">
+      <static>true</static>
+      <pose>-2.00576 -1.46297 0.3 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.055 0.055 0.6</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.055 0.055 0.6</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_4_leg_2">
+      <static>true</static>
+      <pose>-1.44576 -1.87297 0.3 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.055 0.055 0.6</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.055 0.055 0.6</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_4_leg_3">
+      <static>true</static>
+      <pose>-1.44576 -1.46297 0.3 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.055 0.055 0.6</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.055 0.055 0.6</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_5_seat">
+      <static>true</static>
+      <pose>0.59612 -1.40954 0.33 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.37 0.36 0.06</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.37 0.36 0.06</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.43 0.23 0.52 1</ambient>
+            <diffuse>0.43 0.23 0.52 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_5_back">
+      <static>true</static>
+      <pose>0.43612 -1.40954 0.49 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.045 0.36 0.27</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.045 0.36 0.27</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.55 0.37 0.2 1</ambient>
+            <diffuse>0.55 0.37 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_5_leg_0">
+      <static>true</static>
+      <pose>0.45612 -1.53954 0.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.045 0.045 0.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.045 0.045 0.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_5_leg_1">
+      <static>true</static>
+      <pose>0.45612 -1.27954 0.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.045 0.045 0.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.045 0.045 0.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_5_leg_2">
+      <static>true</static>
+      <pose>0.73612 -1.53954 0.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.045 0.045 0.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.045 0.045 0.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_5_leg_3">
+      <static>true</static>
+      <pose>0.73612 -1.27954 0.15 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.045 0.045 0.3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.045 0.045 0.3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_6_body">
+      <static>true</static>
+      <pose>-0.60344 2.28533 0.19027 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.48027 0.44185 0.38054</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.48027 0.44185 0.38054</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.55 0.37 0.2 1</ambient>
+            <diffuse>0.55 0.37 0.2 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_7_body">
+      <static>true</static>
+      <pose>-1.30101 1.08225 0.44 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.43 0.54 0.88</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.43 0.54 0.88</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.26 0.48 0.22 1</ambient>
+            <diffuse>0.26 0.48 0.22 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_7_handle">
+      <static>true</static>
+      <pose>-1.52701 1.08225 0.48 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.025 0.1 0.035</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.025 0.1 0.035</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_8_body">
+      <static>true</static>
+      <pose>-0.06684 -0.68731 0.16 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.46 0.37 0.32</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.46 0.37 0.32</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.6 0.24 0.12 1</ambient>
+            <diffuse>0.6 0.24 0.12 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_8_lid">
+      <static>true</static>
+      <pose>-0.06684 -0.68731 0.33 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.48 0.39 0.02</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.48 0.39 0.02</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="clutter_9_body">
+      <static>true</static>
+      <pose>0.17563 1.55571 0.225 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.18</radius>
+              <length>0.45</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.18</radius>
+              <length>0.45</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>0.34 0.36 0.39 1</ambient>
+            <diffuse>0.34 0.36 0.39 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <plugin name="door_nav_audit" filename="libdoor_nav_audit.so" />
+  </world>
+</sdf>

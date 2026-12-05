@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out="${SMARTCAM_INDOOR_RESULTS:-$PWD/runs/indoor}"
+study="$out/sim_to_real_20261203"
+log="$out/low_level_control_20261203/vla_stages.log"
+exec 9>"$study/workflow.lock"
+flock -n 9
+test ! -e "$study/STOP_PIPELINE"
+checkpoint="$out/05_checkpoints/recovery_v2/003000/model"
+for mode in velocity_pi short_pose; do
+    printf '%s %s started\n' "$(date -Is)" "$mode" >> "$log"
+    SMARTCAM_VLA_CONTROL_MODE="$mode" scripts/indoor-isolate scripts/ros-env \
+      xvfb-run -a -s '-screen 0 1440x900x24 -nolisten tcp' /usr/bin/python3 -B src/indoor_transfer.py \
+      validate --film --checkpoint "$checkpoint" --group "vla_lowlevel_$mode"
+    printf '%s %s completed\n' "$(date -Is)" "$mode" >> "$log"
+done

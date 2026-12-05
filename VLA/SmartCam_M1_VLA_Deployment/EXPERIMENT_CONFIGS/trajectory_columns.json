@@ -1,0 +1,12 @@
+{
+  "format": "CSV, one synchronized measurement and active reference per row",
+  "measured_provenance": "independent tracker or validated RF2O paired with the native raw scan; never command-integrated odometry",
+  "time": {"t_s": "elapsed monotonic seconds, strictly increasing"},
+  "pose_odom": {"x": "m", "y": "m", "yaw": "rad"},
+  "measured_body_velocity": {"vx": "m/s", "vy": "m/s", "omega": "rad/s"},
+  "reference_pose_odom": {"goal_x": "m", "goal_y": "m", "goal_yaw": "rad"},
+  "reference_body_velocity": {"ref_vx": "m/s", "ref_vy": "m/s", "ref_omega": "rad/s"},
+  "optional": {"phase": "integer or label identifying the active short-horizon or waypoint slot"},
+  "analysis": "scripts/analyze_experiment.py",
+  "sidecars": ["robot identity and operator approval", "measured source and clock treatment", "contacts and interventions", "fault and stop timestamps", "video filename and time basis"]
+}

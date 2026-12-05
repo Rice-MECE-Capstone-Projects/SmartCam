@@ -1,0 +1,91 @@
+#!/usr/bin/python3
+"""Run the verification pipeline in the approved Ubuntu desktop session."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("run_id")
+    parser.add_argument("--demo-only", action="store_true")
+    parser.add_argument("--reuse-teacher")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]+", args.run_id):
+        parser.error("invalid run ID")
+    if args.reuse_teacher and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]+", args.reuse_teacher):
+        parser.error("invalid source run ID")
+    out = ROOT / "results" / args.run_id
+    out.mkdir(exist_ok=False)
+    snapshot = out / "config_snapshot"
+    snapshot.mkdir()
+    for path in sorted((ROOT / "configs").glob("*.json")):
+        (snapshot / path.name).write_bytes(path.read_bytes())
+    paths = [ROOT / "door-nav", ROOT / "worlds/course_v2/manifest.json"]
+    paths += [path for folder in ("src", "scripts", "configs", "models")
+              for path in (ROOT / folder).iterdir() if path.is_file()]
+    (out / "source_sha256.json").write_text(json.dumps(
+        {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(paths)},
+        indent=2) + "\n")
+
+    def execute(name, argv):
+        print(f"[{args.run_id}] {name}", flush=True)
+        started = time.time_ns()
+        with (out / f"host_{name}.stdout.log").open("xb") as stdout, (out / f"host_{name}.stderr.log").open("xb") as stderr:
+            process = subprocess.Popen(argv, cwd=ROOT, stdout=stdout, stderr=stderr, start_new_session=True)
+            try:
+                code = process.wait()
+            except KeyboardInterrupt:
+                process.send_signal(signal.SIGTERM)
+                try:
+                    process.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    pass
+                code = process.poll()
+                raise
+            finally:
+                with (out / "host_commands.jsonl").open("a") as log:
+                    log.write(json.dumps(dict(name=name, argv=argv, pid=process.pid, started_ns=started,
+                                              ended_ns=time.time_ns(), returncode=process.poll())) + "\n")
+        return code
+
+    def pipeline(stage):
+        return execute(stage, ["./door-nav", stage, "--run", args.run_id])
+
+    smi = ["nvidia-smi", "--query-compute-apps=pid,process_name,used_memory", "--format=csv,noheader"]
+    stages = ("preflight", "launch-demo")
+    if not args.demo_only:
+        stages += ("collect-teacher", "validate-dataset", "train-smoke", "train", "evaluate")
+    finished, result = [], 2
+    try:
+        execute("gpu_before", smi)
+        for stage in stages:
+            if stage == "collect-teacher" and args.reuse_teacher:
+                result = execute("reuse_teacher", ["./scripts/model-env", "src/reuse_teacher.py",
+                                                  str(ROOT/"results"/args.reuse_teacher), str(out)])
+                if result:
+                    break
+            result = pipeline(stage)
+            if result:
+                break
+            finished.append(stage)
+    except KeyboardInterrupt:
+        result = 130
+    finally:
+        stop = pipeline("shutdown")
+        gpu_after = execute("gpu_after", smi)
+        (out / "host_result.json").write_text(json.dumps(dict(finished_stages=finished, returncode=result,
+                    shutdown_returncode=stop, gpu_query_returncode=gpu_after), indent=2) + "\n")
+    return result or stop
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

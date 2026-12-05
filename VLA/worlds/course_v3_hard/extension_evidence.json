@@ -1,0 +1,1 @@
+{"added_by_split":{"train":20,"validation":6},"base_manifest_sha256":"f44680533dd844296470d742def8a923bd51b71ebd29815964b28fa043e3cb93","distinct_layouts":{"geometry_sha256":310,"layout_family":310,"seed":310},"gazebo_trials":0,"manifest_sha256":"9186239c9d2b923591e8b86764f00e07453223090307679c8cec4f9ff594397d","rejected_seeds":[],"sdformat_returncode":0,"status":"STATIC_PASS"}

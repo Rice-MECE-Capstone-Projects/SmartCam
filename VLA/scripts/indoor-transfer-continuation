@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out="${SMARTCAM_INDOOR_RESULTS:-$PWD/runs/indoor}"
+study="$out/sim_to_real_20261203"
+while systemctl --user is-active --quiet smartcam-deployment-frozen-replay-20261203; do sleep 10; done
+exec 9>"$study/workflow.lock"
+flock -n 9
+test ! -e "$study/STOP_PIPELINE"
+frozen="$out/05_checkpoints/recovery_v2/003000/model"
+previous="$study/checkpoints/control/000600"
+candidate="$study/checkpoints/control_continuation"
+journal="$study/00_project_status/continuation_stages.log"
+if [[ ! -f "$candidate/001200/metrics.json" ]]; then
+    mkdir -p "$candidate"
+    if [[ ! -f "$candidate/000600/trainer.pt" ]]; then
+        staging="$(mktemp -d "$candidate/.seed.XXXXXX")"
+        cp -a --reflink=auto "$previous/." "$staging/"
+        cmp "$previous/model/model.safetensors" "$staging/model/model.safetensors"
+        cmp "$previous/trainer.pt" "$staging/trainer.pt"
+        mv -T -- "$staging" "$candidate/000600"
+    fi
+    resume="$candidate/000600"
+    if [[ -f "$candidate/000900/metrics.json" ]]; then
+        resume="$candidate/000900"
+    fi
+    printf '%s train_control_continuation started\n' "$(date -Is)" >> "$journal"
+    scripts/model-env src/train.py --data "$study/dataset" --output "$candidate" \
+      --initialize "$frozen" --resume "$resume" --sampling object_actions \
+      --steps 1200 --save-every 300 --first-action-every 0
+    printf '%s train_control_continuation completed\n' "$(date -Is)" >> "$journal"
+fi
+printf '%s matched_validation started\n' "$(date -Is)" >> "$journal"
+scripts/indoor-isolate scripts/ros-env xvfb-run -a -s '-screen 0 1440x900x24 -nolisten tcp' \
+    /usr/bin/python3 -B src/indoor_transfer.py validate --film \
+    --group continuation_control_1200 --checkpoint "$candidate/001200/model"
+printf '%s matched_validation completed\n' "$(date -Is)" >> "$journal"

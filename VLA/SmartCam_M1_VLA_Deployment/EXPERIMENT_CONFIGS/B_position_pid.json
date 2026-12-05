@@ -1,0 +1,11 @@
+{
+  "experiment": "B",
+  "physical_state": "PENDING_ONSITE_TEST",
+  "execution_default": "DISARMED",
+  "controller": "low_level/pose_pid_controller.py",
+  "gains_scope": "isolated Gazebo only; qualify physically before deployment",
+  "software_reference": "configs/motion_controller.yaml",
+  "software_acceptance": {"xy_tolerance_m": 0.05, "heading_tolerance_deg": 5, "dwell_s": 2},
+  "metrics": ["position error", "heading error", "overshoot", "settling time", "cross-track RMSE", "velocity tracking RMSE"],
+  "physical_trajectory_schema": "trajectory_columns.json"
+}

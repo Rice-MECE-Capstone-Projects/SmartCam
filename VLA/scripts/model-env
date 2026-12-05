@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+door_nav_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1
+export HF_DATASETS_CACHE="$door_nav_root/.runtime-cache/datasets"
+export HF_LEROBOT_HOME="$door_nav_root/.runtime-cache/lerobot"
+unset PYTHONPATH
+export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" MKL_NUM_THREADS="${MKL_NUM_THREADS:-4}"
+model_python="${SMARTCAM_MODEL_PYTHON:-$door_nav_root/.venv-model/bin/python}"
+[[ -x "$model_python" ]] || { echo 'Set SMARTCAM_MODEL_PYTHON to the Python executable for the SmolVLA environment.' >&2; exit 2; }
+exec "$model_python" -u "$@"

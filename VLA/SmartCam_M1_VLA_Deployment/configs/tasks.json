@@ -1,0 +1,12 @@
+{
+  "door": {
+    "instruction": "Move to the door.",
+    "manifest": "CHECKPOINT_MANIFEST_DOOR_6000.json",
+    "steps": 6000
+  },
+  "chair": {
+    "instruction": "Move to the chair.",
+    "manifest": "CHECKPOINT_MANIFEST_FORMAL_3000.json",
+    "steps": 3000
+  }
+}

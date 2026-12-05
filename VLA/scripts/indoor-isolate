@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export SMARTCAM_INDOOR_HOST_NETNS="$(readlink /proc/self/ns/net)"
+exec unshare --user --map-root-user --net --mount --ipc /bin/bash -c '
+  set -euo pipefail
+  mount --make-rprivate /
+  mount -t tmpfs -o "size=2G,mode=1777,uid=0,gid=0" tmpfs /dev/shm
+  ip link set lo up
+  export SMARTCAM_INDOOR_NETNS="$(readlink /proc/self/ns/net)"
+  test "$SMARTCAM_INDOOR_NETNS" != "$SMARTCAM_INDOOR_HOST_NETNS"
+  test "$(ip -o link | cut -d: -f2 | xargs)" = lo
+  ! ip route get 198.51.100.1
+  ! ip route get 1.1.1.1
+  exec "$@"
+' indoor-loopback "$@"

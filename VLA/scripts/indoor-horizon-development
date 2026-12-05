@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root="$PWD"
+out=${SMARTCAM_INDOOR_RESULTS:-$PWD/runs/indoor}
+alt="$out/11_reproducibility/indoor-camera-qualification"
+while systemctl --user is-active --quiet smartcam-indoor-shared-snapshot-validation; do sleep 10; done
+test -f "$out/05_checkpoints/recovery_development/train_summary.json"
+test -f "$out/shared_layout_development/shared_layout_results.json"
+model="$out/05_checkpoints/recovery_horizon_development"
+if [[ ! -f "$model/train_summary.json" ]]; then
+  scripts/model-env src/train.py --data "$out/03_dataset/recovery_development" --output "$model" \
+     --steps 600 --save-every 600 --initialize "$out/05_checkpoints/paired_loss_smoke/000100/model" \
+     --sampling object_horizon_pairs
+fi
+cd "$alt"
+scripts/indoor-isolate scripts/ros-env xvfb-run -a -s "-screen 0 1440x900x24 -nolisten tcp" \
+  /usr/bin/python3 tools/indoor_shared_layout_validation.py --variant horizon
+cd "$root"
+export PYTHONPATH=src:tools
+exec /usr/bin/python3 tools/indoor_shared_layout_media.py --variant horizon

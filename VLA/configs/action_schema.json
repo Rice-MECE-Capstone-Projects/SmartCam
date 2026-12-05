@@ -1,0 +1,8 @@
+{
+  "action": {"shape": [2], "dtype": "float32", "values": ["v_x", "w_z"], "frame": "base_footprint", "units": ["m/s", "rad/s"]},
+  "bounds": {"v_x": [0, 0.15], "w_z": [-0.6, 0.6], "v_y": 0},
+  "period_sim_s": 0.25,
+  "validity_s": 0.5,
+  "validity": "Age of oldest paired receipt and RGB simulation stamp are checked independently. Submitted action interval lasts until the next submission, expiry or episode shutdown. Logged application is the supervised ROS publication, with observed physical motion recorded separately.",
+  "training_action": "Supervisor output after the indexed observation. Samples with rejection, contact, timing holes or unsuccessful termination are excluded."
+}

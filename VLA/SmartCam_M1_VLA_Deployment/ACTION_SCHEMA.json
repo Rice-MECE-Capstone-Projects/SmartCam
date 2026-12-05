@@ -1,0 +1,12 @@
+{
+  "policy_output": ["linear.x", "angular.z"],
+  "units": ["m/s", "rad/s"],
+  "frame": "base_footprint",
+  "chunk_ticks": 16,
+  "executed_ticks_per_call": 1,
+  "normalization": "Checkpoint policy_postprocessor.json and unnormalizer safetensors",
+  "simulation_bounds": {"linear_x": [0.0, 0.15], "angular_z": [-0.60, 0.60]},
+  "simulation_safety": "Independent swept supervisor and 500 ms watchdog before loopback-only Gazebo application",
+  "physical_action_policy": {"mode": "shadow", "allow_closed_loop": false, "apply": [0.0, 0.0]},
+  "diagnostic_fields": ["decoded_action", "model_action", "candidate", "applied_action", "executed", "reason"]
+}

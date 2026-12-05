@@ -1,0 +1,22 @@
+{
+  "checkpoint": "../checkpoints/transfer-600",
+  "mode": "shadow",
+  "allow_closed_loop": false,
+  "sha256": {
+    "config.json": "94dba034c60ed17693f9765c87c380ea8e32eef86315aece1d8f920619d009f3",
+    "doornav_policy.json": "4cc309a13c80bfb048598aa146bd31daa7c07651260fce56c8e9abb790a35adb",
+    "model.safetensors": "f09385f6c0343e4ff68bc4e63ad739541e3c739d490e78174e664ade84978200",
+    "policy_postprocessor.json": "e4c96c985d60eabc6931a18868892cc233810a6025e8f486343fed76b3e76f3a",
+    "policy_postprocessor_step_0_unnormalizer_processor.safetensors": "ec30f1ce8cd5a0672b5ccfa609db4ab4a482bcb6f3add09d2f5e67b413ca1bed",
+    "policy_preprocessor.json": "9a643a3bc014b3290f3ecd20ebdb24640b4ec5a0955551dccdc4b9575a618b9d",
+    "policy_preprocessor_step_5_normalizer_processor.safetensors": "0fef2263065fb491bbbd71c1129f0b7b7a4689997e38409e4fe41b2f06934bbe"
+  },
+  "selection_scope": "fresh validation, research Shadow candidate",
+  "nominal_results": {
+    "collisions": 0,
+    "complete_language_switches": 0,
+    "interventions": 0,
+    "targets": 1,
+    "wins": 1
+  }
+}

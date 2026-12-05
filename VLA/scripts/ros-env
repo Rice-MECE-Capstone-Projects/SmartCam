@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -eo pipefail
+door_nav_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+unset PYTHONPATH
+unset CYCLONEDDS_URI FASTRTPS_DEFAULT_PROFILES_FILE FASTDDS_DEFAULT_PROFILES_FILE
+source /opt/ros/humble/setup.bash
+source /usr/share/gazebo/setup.sh
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp ROS_LOCALHOST_ONLY=1 ROS2CLI_NO_DAEMON=1
+export GAZEBO_IP=127.0.0.1 GAZEBO_MODEL_DATABASE_URI="" GAZEBO_MODEL_PATH="" GAZEBO_RESOURCE_PATH=/usr/share/gazebo-11
+export GAZEBO_PLUGIN_PATH="$door_nav_root/build:/opt/ros/humble/lib"
+export PYTHONDONTWRITEBYTECODE=1
+exec "$@"

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out="${SMARTCAM_INDOOR_RESULTS:-$PWD/runs/indoor}"
+study="$out/sim_to_real_20261203"
+journal="$study/00_project_status/heading_recovery_stages.log"
+data="$study/heading_recovery_dataset"
+model="$study/checkpoints/heading_recovery_300"
+parent="$study/checkpoints/control/000600/model"
+test "$(df --output=avail -k . | tail -1)" -gt 20971520
+exec 9>"$study/workflow.lock"
+flock -n 9
+test ! -e "$study/STOP_PIPELINE"
+stage() {
+  local name=$1
+  shift
+  printf '%s %s started\n' "$(date -Is)" "$name" >> "$journal"
+  "$@"
+  printf '%s %s completed\n' "$(date -Is)" "$name" >> "$journal"
+}
+if [[ ! -f "$data/dataset_validation.json" ]]; then
+  stage recovery_teachers scripts/indoor-isolate scripts/ros-env /usr/bin/python3 -B src/offline_heading_recovery.py
+  stage data_audit scripts/model-env src/dataset.py convert worlds/offline_heading_recovery_v2 "$study/heading_recovery_replay" "$data"
+fi
+if [[ ! -f "$model/000300/metrics.json" ]]; then
+  stage cuda_candidate scripts/model-env src/train.py --data "$data" --output "$model" \
+    --initialize "$parent" --sampling object_actions --steps 300 --save-every 300
+fi
+stage matched_dev scripts/indoor-isolate scripts/ros-env xvfb-run -a -s '-screen 0 1440x900x24 -nolisten tcp' \
+ /usr/bin/python3 -B src/indoor_transfer.py validate --film --group heading_recovery_validation \
+ --checkpoint "$model/000300/model"

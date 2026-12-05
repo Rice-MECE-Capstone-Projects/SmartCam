@@ -1,0 +1,16 @@
+{
+  "experiment": "A",
+  "physical_state": "PENDING_ONSITE_TEST",
+  "execution_default": "DISARMED",
+  "goals_relative_start_base_m_rad": {
+    "forward": [0.2, 0, 0], "reverse": [-0.2, 0, 0],
+    "lateral_left": [0, 0.2, 0], "lateral_right": [0, -0.2, 0],
+    "rotate_left": [0, 0, 0.5235987756], "rotate_right": [0, 0, -0.5235987756],
+    "distance": [0.5, 0, 0], "heading": [0, 0, 1.5707963268],
+    "relative_pose": [0.35, -0.25, 0.6], "stable_stop": [0, 0, 0]
+  },
+  "goal_values_scope": "software fixtures; require onsite approval before any physical use",
+  "software_runner": "scripts/run_low_level_gazebo.sh",
+  "metrics": ["pose error", "yaw error", "stable stop dwell", "accepted safety events"],
+  "physical_trajectory_schema": "trajectory_columns.json"
+}

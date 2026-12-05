@@ -1,0 +1,7 @@
+{
+  "observation.images.front": {"shape": [3, 240, 320], "channel_order": "RGB", "dtype": "float32", "range": [0, 1], "source": "/door_nav_sim/front/image_raw"},
+  "observation.state": {"shape": [2], "dtype": "float32", "values": ["v_x", "w_z"], "frame": "base_footprint", "units": ["m/s", "rad/s"], "source": "Gazebo diff-drive WORLD odometry, rigid-body velocity in the robot frame"},
+  "task": "Navigate to the open doorway and stop in front of it.",
+  "synchronization": "Latest RGB plus nearest odometry stamp, no more than 150ms apart. Student input includes no scene data.",
+  "clocks": "ROS stamp in Gazebo simulated nanoseconds. Sensor receipt and inference use Linux monotonic nanoseconds. Receipt age is a lower bound on wall-clock acquisition age."
+}

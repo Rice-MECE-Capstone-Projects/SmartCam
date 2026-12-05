@@ -1,0 +1,23 @@
+{
+  "experiment": "C",
+  "physical_state": "BLOCKED_MOTOR_ISOLATION_AND_SENSOR_QUALIFICATION",
+  "execution_default": "DISARMED",
+  "allow_closed_loop": false,
+  "watchdog_ms": 500,
+  "minimum_qualified_span_s": 60,
+  "maximum_qualifying_gap_ms": 500,
+  "stationary_rf2o_limit_m": 0.05,
+  "stationary_rf2o_limit_deg": 5,
+  "planned_duration_s": 75,
+  "model_manifest": "CHECKPOINT_MANIFEST_FORMAL_3000.json",
+  "model_actions": ["vx", "omega"],
+  "default_reference_vy_m_s": 0,
+  "tasks": {
+    "chair": {"operator_label": "Navigate to the chair.", "model_prompt": "Move to the chair."},
+    "table": {"operator_label": "Navigate to the table.", "model_prompt": "Move to the table."},
+    "sofa": {"operator_label": "Navigate to the sofa.", "model_prompt": "Move to the sofa."},
+    "trash bin": {"operator_label": "Navigate to the trash bin.", "model_prompt": "Move to the trash bin."}
+  },
+  "tracker": "scripts/start_shadow.sh",
+  "analysis": ["observer/inferences.jsonl", "observer/measured_pose.jsonl", "observer/inference_statistics.json", "observer/capture_summary.json"]
+}

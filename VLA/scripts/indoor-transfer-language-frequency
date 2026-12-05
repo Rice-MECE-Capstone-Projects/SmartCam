@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out="${SMARTCAM_INDOOR_RESULTS:-$PWD/runs/indoor}"
+study="$out/sim_to_real_20261203"
+exec 9>"$study/workflow.lock"
+flock -n 9
+test ! -e "$study/STOP_PIPELINE"
+model="$study/checkpoints/language_pair_every_2"
+formal="$out/05_checkpoints/recovery_v2/003000/model"
+if [[ ! -f "$model/000600/metrics.json" ]]; then
+    resume=()
+    if [[ -f "$model/000300/metrics.json" ]]; then resume=(--resume "$model/000300"); fi
+    scripts/model-env src/train.py --data "$study/dataset" --output "$model" \
+        --initialize "$formal" --sampling object_actions --steps 600 --save-every 300 \
+        --paired-update-period 2 "${resume[@]}"
+fi
+scripts/indoor-isolate scripts/ros-env xvfb-run -a -s '-screen 0 1440x900x24 -nolisten tcp' \
+    /usr/bin/python3 -B src/indoor_transfer.py validate --film \
+    --group language_pair_every_2_validation --checkpoint "$model/000600/model"

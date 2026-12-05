@@ -1,0 +1,13 @@
+# Installed CUDA model environment: Python 3.12.14, CUDA runtime 12.8
+torch==2.11.0+cu128
+lerobot==0.6.1
+transformers==5.5.4
+numpy==2.2.6
+safetensors==0.8.0
+pillow==12.3.0
+
+# Debian packages in the separate system Python 3.10 ROS 2 Humble environment:
+# python3-opencv 4.5.4+dfsg-9ubuntu4
+# python3-numpy 1:1.21.5-1ubuntu22.04.1
+# ros-humble-rclpy 3.3.22-1jammy.20260907.213431
+# ros-humble-tf2-ros 0.25.24-1jammy.20260915.204410

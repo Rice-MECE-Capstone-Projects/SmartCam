@@ -1,0 +1,18 @@
+{
+  "experiment": "D",
+  "physical_state": "PENDING_ONSITE_TEST",
+  "execution_default": "DISARMED",
+  "allow_closed_loop": false,
+  "watchdog_ms": 500,
+  "target_selection": "one target listed in C_stationary_shadow.json",
+  "prepared_single_target": "chair",
+  "read_only_rehearsal": "Experiment Launcher > Start read-only live recording > chair",
+  "forward_clearance_m": 0.60,
+  "site_record": "M1_SITE_ACCEPTANCE_RECORD.md",
+  "start_condition": "verified asset, independent E-stop and disconnect test, approved motion limits and explicit onsite authorization",
+  "hardware_limits": null,
+  "launch_action": null,
+  "abort_on": ["hardware E-stop", "stale or invalid sensors", "authority loss", "unsafe obstacle clearance", "model or transport fault"],
+  "metrics": ["distance and heading error", "stop dwell", "duration", "clearance", "interventions", "fault reason"],
+  "physical_trajectory_schema": "trajectory_columns.json"
+}

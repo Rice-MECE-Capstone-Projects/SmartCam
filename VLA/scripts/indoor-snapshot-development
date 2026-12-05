@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out=${SMARTCAM_INDOOR_RESULTS:-$PWD/runs/indoor}
+snapshot="$out/03_dataset/recovery_development_snapshot"
+data="$out/03_dataset/recovery_development"
+model="$out/05_checkpoints/recovery_development"
+if [[ ! -f "$snapshot/manifest.json" ]]; then
+  scripts/model-env tools/indoor_freeze_teacher_snapshot.py "$snapshot"
+fi
+if [[ ! -f "$data/dataset_validation.json" ]]; then
+  scripts/model-env src/dataset.py convert worlds/indoor_recovery "$snapshot/episodes" "$data"
+fi
+if [[ ! -f "$model/train_summary.json" ]]; then
+  scripts/model-env src/train.py --data "$data" --output "$model" --steps 600 --save-every 600 \
+     --initialize "$out/05_checkpoints/paired_loss_smoke/000100/model" --sampling object_actions
+fi

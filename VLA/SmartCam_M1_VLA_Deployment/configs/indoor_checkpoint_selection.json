@@ -1,0 +1,22 @@
+{
+  "chosen": {
+    "checkpoint": "../checkpoints/indoor-3000",
+    "recovery_updates": 3000
+  },
+  "weights_sha256": "6655a7ef196c54ac9f087bd2d16006983ccbc6d1bac5e5d7946de3f0715e324d",
+  "criterion": "Highest success count on eight separate closed-loop validation trials.",
+  "closed_loop_validation": {
+    "1000": {
+      "successful": 1,
+      "trials": 8
+    },
+    "3000": {
+      "successful": 3,
+      "trials": 8
+    },
+    "6000": {
+      "successful": 2,
+      "trials": 8
+    }
+  }
+}

@@ -1,0 +1,28 @@
+schema: smartcam_m1.runtime.v1
+active_task: door
+task_profiles:
+  door: {instruction: 'Move to the door.', manifest: CHECKPOINT_MANIFEST_DOOR_6000.json, checkpoint: null}
+  chair: {instruction: 'Move to the chair.', manifest: CHECKPOINT_MANIFEST_FORMAL_3000.json, checkpoint: null}
+experiment: {duration_s: 20.0, inference_hz: 6.0, control_hz: 20.0}
+action_processing: {limit_strategy: reject}
+# Initial gains from configs/motion_controller.yaml and the saved Gazebo PID runs.
+pid:
+  kp: [1.7, 1.7, 2.7]
+  ki: [0.13, 0.13, 0.12]
+  kd: [0.24, 0.24, 0.30]
+limits: {forward_m_s: 0.08, yaw_rad_s: 0.25, acceleration_m_s2: 0.55, yaw_acceleration_rad_s2: 2.0}
+safety: {freshness_ms: 500.0, lease_ms: 250.0, min_clearance_m: 0.60, pair_skew_ms: 150.0}
+goal: {distance_m: 0.60, yaw_tolerance_rad: 0.0436332313, slow_distance_m: 1.0, dwell_s: 2.0}
+imu: {bias_rad_s: 0.0, bias_verified: false}
+topics:
+  camera: /ascamera/camera_publisher/rgb0/image
+  depth: /ascamera/camera_publisher/depth0/image_raw
+  camera_info: /ascamera/camera_publisher/rgb0/camera_info
+  depth_info: /ascamera/camera_publisher/depth0/camera_info
+  rf2o: /odom_rf2o
+  imu: /ros_robot_controller/imu_raw
+  lidar: /scan_raw
+  command: /controller/cmd_vel
+frames: {odom: odom, base: base_footprint, lidar: lidar_frame}
+recording: {fps: 8.0, minimum_free_gib: 20.0, queue_frames: 2, enabled: true}
+runtime: {directory: /tmp/smartcam-m1, lidar_forward_deg: 0.0}

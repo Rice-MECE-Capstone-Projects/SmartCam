@@ -1,0 +1,317 @@
+#!/usr/bin/python3
+"""Run the DoorNav simulation pipeline independently of the interactive client."""
+import argparse
+from datetime import datetime, timezone
+import fcntl
+import json
+from pathlib import Path
+import re
+import resource
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from common import CFG, SAFETY_FAULTS, append_event, atomic_json, digest
+from shutdown import STOP_UNVERIFIED, episode_directories, instance_state, read_instance
+
+
+STAGES = ("preflight", "verify-safety", "recover-teacher", "collect-validation",
+          "validate-dataset", "train-smoke", "train", "evaluate")
+REFINEMENT = ("preflight", "verify-safety", "recover-teacher", "collect-hard",
+              "validate-dataset", "train-refined", "screen", "evaluate")
+GPU_STAGES = {"preflight", "train-smoke", "train", "train-refined", "evaluate", "screen"}
+GPU_QUERY = ("nvidia-smi", "--query-compute-apps=pid,process_name,used_memory", "--format=csv,noheader")
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def terminal_stage(out, stage):
+    path = out / "stages.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    return next((row["status"] for row in reversed(rows) if row["stage"] == stage), None)
+
+
+def snapshot(out, source, stages, course, initialization):
+    layout = f"worlds/{course}/manifest.json"
+    paths = [ROOT / "door-nav", ROOT / layout]
+    paths += [path for folder in ("src", "scripts", "configs", "models")
+              for path in (ROOT / folder).iterdir() if path.is_file()]
+    hashes = {str(path.relative_to(ROOT)): digest(path) for path in sorted(paths)}
+    current = dict(source_run=source, source_sha256=hashes, stages=stages, evaluation="student",
+                   course_manifest=layout, initialization=initialization)
+    state = out / "capstone_inputs.json"
+    config = out / "config_snapshot"
+    config.mkdir(exist_ok=True)
+    if state.exists():
+        if load(state) != json.loads(json.dumps(current)):
+            raise RuntimeError("capstone inputs changed; use a fresh run ID with audited recovery")
+    else:
+        atomic_json(state, current)
+    for path in (ROOT / "configs").glob("*.json"):
+        target = config / path.name
+        if not target.exists():
+            shutil.copy2(path, target)
+        if digest(target) != hashes[str(path.relative_to(ROOT))]:
+            raise RuntimeError(f"run configuration snapshot changed: {target}")
+
+
+def accepted(stage, out, checkpoints):
+    if terminal_stage(out, stage) != "PASS":
+        return False
+    if stage == "preflight":
+        return bool(load(out / "preflight_receipt.json")["boot_id"] == boot_id())
+    if stage == "verify-safety":
+        evidence = load(out / "startup_evidence.json")
+        return (evidence["boot_id"] == boot_id()
+                and evidence["runtime_source_sha256"] == digest(ROOT / "src/episode.py")
+                and evidence["audit_source_sha256"] == digest(ROOT / "src/audit.cc")
+                and evidence["faults"] == dict.fromkeys(SAFETY_FAULTS, True))
+    if stage == "recover-teacher":
+        restored = load(out / "reused_episodes.json")["episodes"]
+        return sum(row["split"] == "train" for row in restored) >= CFG["dataset_min_train"]
+    if stage in {"collect-validation", "collect-hard", "validate-dataset"}:
+        report = load(out / ("teacher_admission.json" if stage in {"collect-validation", "collect-hard"}
+                            else "dataset/dataset_validation.json"))
+        if stage == "collect-hard":
+            hard = load(out / "hard_admission.json")
+            if any(hard["counts"].get(split, 0) < required for split, required in hard["required"].items()):
+                return False
+        counts = report["counts"]
+        return (not report["layout_deficits"] and counts["train"] >= CFG["dataset_min_train"]
+                and counts["validation"] >= CFG["dataset_min_validation"]
+                and (stage != "validate-dataset" or report["status"] == "PASS"))
+    if stage in {"train-smoke", "train", "train-refined"}:
+        mode = "smoke" if stage == "train-smoke" else "candidate"
+        budget = 6000 if stage == "train-refined" else CFG[f"{mode}_steps"]
+        run = checkpoints / mode
+        report = load(run / "train_summary.json")
+        checkpoint = run / f"{budget:06d}"
+        return (report["status"] == "PASS" and report["step"] == budget
+                and report["optimizer_steps"] == budget and Path(report["checkpoint"]) == checkpoint / "model"
+                and report.get("reload", {}).get("action") is not None
+                and (checkpoint / "trainer.pt").is_file() and (checkpoint / "model/model.safetensors").is_file())
+    if stage == "screen":
+        screen = load(out / "validation_screen.json")
+        return (set(screen["candidates"]) in ({"700", "1000"}, {"3000", "6000"}) and
+                all(len(c["episodes"]) == len(screen["layouts"]) for c in screen["candidates"].values()))
+    manifest = load(ROOT / "worlds/course_v2/manifest.json")
+    for entry in (entry for entry in manifest if entry["split"] in {"test", "special"}):
+        report = load(out / "test_student" / entry["scene"] / "episode.json")
+        if report["source"] != "student" or report["paused"] is not True or report["stop_status"] != "STOP_CONFIRMED":
+            return False
+        if report["outcome"] == "success" and (report["collision"] or report["interventions"]
+                or report["goal_distance_m"] > CFG["position_tolerance_m"]
+                or report["goal_yaw_error_deg"] > CFG["yaw_tolerance_deg"]
+                or report["stop_dwell_s"] < CFG["stop_dwell_s"]):
+            raise RuntimeError(f"success contract violated: {entry['scene']}")
+    return (out / "frozen_evaluation.json").is_file() and (out / "eval_summary.json").is_file()
+
+
+def boot_id():
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+
+
+class HostRun:
+    def __init__(self, out, source, attempt, stages, course, initialization, screen_source=None):
+        self.out, self.source, self.attempt = out, source, attempt
+        self.stages = stages
+        self.course, self.initialization = course, initialization
+        self.screen_source = screen_source
+        self.checkpoints = ROOT / "checkpoints" / out.name
+        self.child = None
+        self.interrupted = False
+
+    def interrupt(self, *_):
+        self.interrupted = True
+        append_event(self.attempt / "events.jsonl", dict(event="stop_requested", at_ns=time.time_ns()))
+        if self.child and self.child.poll() is None:
+            self.child.send_signal(signal.SIGTERM)
+
+    def gpu(self, name, refuse_occupied=False):
+        result = subprocess.run(GPU_QUERY, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+        (self.attempt / f"{name}.gpu.txt").write_text(result.stdout + result.stderr)
+        if result.returncode:
+            raise RuntimeError(f"{name}: GPU query exited {result.returncode}")
+        busy = [line for line in result.stdout.splitlines() if line.strip()
+                and line.split(",")[1].strip() != "/usr/share/rustdesk/rustdesk"]
+        if busy and refuse_occupied:
+            raise RuntimeError(f"{name}: another compute process occupies the RTX 3070; see GPU snapshot")
+
+    def run(self, stage, *options):
+        argv = [str(ROOT / "door-nav"), stage, "--run", self.out.name, "--course", self.course, *options]
+        start = time.time_ns()
+        resources = resource.getrusage(resource.RUSAGE_CHILDREN)
+        with (self.attempt / f"{stage}.stdout.log").open("xb") as stdout, (self.attempt / f"{stage}.stderr.log").open("xb") as stderr:
+            self.child = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
+                                          start_new_session=True)
+            pid = self.child.pid
+            append_event(self.attempt / "events.jsonl", dict(event="stage_started", stage=stage, pid=pid, at_ns=start))
+            if self.interrupted and stage != "shutdown":
+                self.child.send_signal(signal.SIGTERM)
+            rc = self.child.wait()
+            self.child = None
+        final = resource.getrusage(resource.RUSAGE_CHILDREN)
+        end = time.time_ns()
+        append_event(self.out / "host_stage_attempts.jsonl",
+                     dict(attempt=self.attempt.name, stage=stage, argv=argv, pid=pid, returncode=rc,
+                          started_ns=start, ended_ns=end, wall_s=(end-start)/1e9,
+                          cpu_s=final.ru_utime + final.ru_stime - resources.ru_utime - resources.ru_stime,
+                          child_max_rss_kib_high_water=final.ru_maxrss, disk_free_bytes=shutil.disk_usage(self.out).free))
+        return rc
+
+    def execute(self):
+        stage, failure, rc = None, None, 0
+        try:
+            for stage in self.stages:
+                if self.interrupted or (self.out / "STOP_PIPELINE").exists():
+                    raise RuntimeError("run stop requested")
+                try:
+                    ready = accepted(stage, self.out, self.checkpoints)
+                except FileNotFoundError:
+                    ready = False
+                if ready:
+                    append_event(self.attempt / "events.jsonl", dict(event="reuse_pass", stage=stage, at_ns=time.time_ns()))
+                    continue
+                if stage in GPU_STAGES:
+                    self.gpu(stage + ".before", refuse_occupied=True)
+                opts = {"recover-teacher": ("--source-run", self.source), "evaluate": ("--student-only",)}
+                if stage == "evaluate" and "train" not in self.stages:
+                    if "train-refined" not in self.stages:
+                        opts["evaluate"] += ("--training-run", self.source)
+                    selected_screen = self.out.name if "train-refined" in self.stages else self.screen_source
+                    if selected_screen:
+                        quality_path = ROOT / "results" / selected_screen / "validation_screen.json"
+                        if not load(quality_path)["preliminary_gate"]:
+                            raise RuntimeError("validation quality gate failed; formal test withheld")
+                        opts["evaluate"] += ("--screen-run", selected_screen)
+                if stage == "screen":
+                    opts["screen"] = ("--training-run", self.source)
+                if "train-refined" in self.stages:
+                    opts["train-refined"] = ("--initialize", self.initialization["checkpoint"])
+                    opts["screen"] = ("--training-run", self.out.name, "--screen-steps", "3000", "6000")
+                code = self.run(stage, *opts.get(stage, ()))
+                if code:
+                    raise RuntimeError(f"{stage} exited {code}; see {stage}.stderr.log")
+                if stage == "preflight":
+                    atomic_json(self.out / "preflight_receipt.json", dict(boot_id=boot_id(), attempt=self.attempt.name))
+                if not accepted(stage, self.out, self.checkpoints):
+                    raise RuntimeError(f"{stage} did not produce its required acceptance evidence")
+                append_event(self.attempt / "events.jsonl", dict(event="accepted", stage=stage, at_ns=time.time_ns()))
+        except Exception as exc:
+            rc = 130 if self.interrupted else 1
+            failure = f"{type(exc).__name__}: {exc}"
+            print(failure, file=sys.stderr, flush=True)
+        finally:
+            try:
+                shutdown_rc = self.run("shutdown")
+                shutdown_report = load(self.attempt / "shutdown.stdout.log")
+            except (OSError, ValueError) as exc:
+                shutdown_rc, shutdown_report = 2, {"status": STOP_UNVERIFIED, "error": str(exc)}
+            try:
+                self.gpu("after")
+            except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+                append_event(self.attempt / "events.jsonl", dict(event="gpu_query_error", error=str(exc)))
+            result = dict(attempt=self.attempt.name, last_stage=stage, returncode=rc or shutdown_rc,
+                          failure=failure, shutdown_returncode=shutdown_rc,
+                          shutdown_status=shutdown_report["status"], stopped_at_ns=time.time_ns())
+            atomic_json(self.attempt / "result.json", result)
+            atomic_json(self.out / "capstone_status.json", result)
+        return rc or shutdown_rc
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_id")
+    parser.add_argument("--source", required=True)
+    parser.add_argument("--resume", action="store_true", help="Continue a reviewed and confirmed stopped run.")
+    purpose = parser.add_mutually_exclusive_group()
+    purpose.add_argument("--evaluation-only", action="store_true", help="Use the source run's completed checkpoints.")
+    purpose.add_argument("--screen-only", action="store_true", help="Screen source checkpoints on validation only.")
+    purpose.add_argument("--refine-hard", action="store_true", help="Collect hard data and continue from a screened checkpoint.")
+    parser.add_argument("--screen-source", help="Run containing the original completed validation screen.")
+    args = parser.parse_args()
+    names = [args.run_id, args.source] + ([args.screen_source] if args.screen_source else [])
+    if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]+", name) for name in names):
+        parser.error("invalid run ID")
+    if args.source == args.run_id:
+        parser.error("source and target must be distinct")
+    if (CFG["simulation_only"] is not True or CFG["execution_default_enabled"] is not False
+            or CFG["freshness_s"] != .5):
+        raise RuntimeError("simulation safety configuration differs")
+    out = ROOT / "results" / args.run_id
+    out.mkdir(exist_ok=True)
+    stages = ("preflight", "verify-safety", "screen" if args.screen_only else "evaluate") if (
+        args.evaluation_only or args.screen_only) else STAGES
+    initialization = None
+    course = "course_v2"
+    if args.refine_hard:
+        if args.screen_source is None:
+            parser.error("hard refinement requires the completed screening run")
+        screen_run = ROOT / "results" / args.screen_source
+        status = load(screen_run / "capstone_status.json")
+        screen = load(screen_run / "validation_screen.json")
+        if (status["returncode"] or status["shutdown_status"] != "STOP_CONFIRMED"
+                or screen["training_run"] != args.source or screen["preliminary_gate"] is not False
+                or not accepted("screen", screen_run, ROOT / "checkpoints" / args.source)):
+            raise RuntimeError("hard refinement requires a complete screen with an unmet validation gate")
+        step, selected = max(screen["candidates"].items(),
+                             key=lambda item: (item[1]["clean_successes"],
+                                               -sum(bool(x["collision"]) for x in item[1]["episodes"]),
+                                               -sum(x["interventions"] or 0 for x in item[1]["episodes"]),
+                                               int(item[0])))
+        model = ROOT / "checkpoints" / args.source / "candidate" / f"{int(step):06d}" / "model"
+        if str(model) != selected["checkpoint"] or digest(model / "model.safetensors") != selected["weights_sha256"]:
+            raise RuntimeError("screened model identity differs")
+        initialization = dict(checkpoint=str(model), step=int(step), weights_sha256=selected["weights_sha256"],
+                              from_screen=args.screen_source)
+        stages, course = REFINEMENT, "course_v3_hard"
+    if args.evaluation_only or args.screen_only or args.refine_hard:
+        source = ROOT / "results" / args.source
+        status = load(source / "capstone_status.json")
+        if status["shutdown_returncode"] != 0 or status["shutdown_status"] != "STOP_CONFIRMED":
+            raise RuntimeError("training source needs verified shutdown")
+        source_inputs = load(source / "capstone_inputs.json")["source_sha256"]
+        for name in ("worlds/course_v2/manifest.json", "configs/experiment.json"):
+            if source_inputs[name] != digest(ROOT / name):
+                raise RuntimeError(f"training source input differs: {name}")
+        for stage in ("collect-validation", "validate-dataset", "train-smoke", "train"):
+            if not accepted(stage, source, ROOT / "checkpoints" / args.source):
+                raise RuntimeError(f"missing accepted training source stage: {stage}")
+    if (out / "host_commands.jsonl").exists():
+        raise RuntimeError("choose a new run ID; this run belongs to the legacy host wrapper")
+    with (ROOT / "build/host-capstone.lock").open("a") as global_lock, (out / ".capstone.lock").open("a") as lock:
+        fcntl.flock(global_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with (out / ".pipeline.lock").open("a") as pipeline_lock:
+            fcntl.flock(pipeline_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            marker = out / "STOP_PIPELINE"
+            status = out / "capstone_status.json"
+            if (status.exists() or (out / "capstone_inputs.json").exists()) and not args.resume:
+                raise RuntimeError("existing capstone run requires --resume after reviewing its records")
+            if marker.exists():
+                prior = load(status)
+                if (not args.resume or prior["shutdown_returncode"] != 0
+                        or prior["shutdown_status"] == STOP_UNVERIFIED
+                        or marker.stat().st_mtime_ns > prior["stopped_at_ns"]):
+                    raise RuntimeError("existing stop request is missing confirmed cleanup or resume authorization")
+            if any(instance_state(read_instance(ep)) == STOP_UNVERIFIED for ep in episode_directories(out)):
+                raise RuntimeError("one or more previous simulator instances have unverified exit")
+            snapshot(out, args.source, stages, course, initialization)
+            if marker.exists():
+                marker.unlink()
+        attempt = out / "host_attempts" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+        attempt.mkdir(parents=True)
+        runner = HostRun(out, args.source, attempt, stages, course, initialization, args.screen_source)
+        signal.signal(signal.SIGTERM, runner.interrupt)
+        signal.signal(signal.SIGINT, runner.interrupt)
+        return runner.execute()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,8 @@
+scope: isolated_gazebo_only
+allow_closed_loop: false
+watchdog_ms: 500
+sim_domain: 86
+vendor_geometry_m: {wheelbase: 0.1368, track: 0.1446, diameter: 0.065}
+mock_sim_speed: {speed: 0.18, yaw_rate: 0.60, acceleration: 0.55, yaw_acceleration: 2.0}
+pose_pid: {kp: [1.7, 1.7, 2.7], ki: [0.13, 0.13, 0.12], kd: [0.24, 0.24, 0.3]}
+physical_motion_parameters: UNVERIFIED

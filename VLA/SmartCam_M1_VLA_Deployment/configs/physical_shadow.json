@@ -1,0 +1,19 @@
+{
+  "mode": "shadow",
+  "controller": "disabled",
+  "allow_closed_loop": false,
+  "ros_domain_id": 121,
+  "rmw": "rmw_fastrtps_cpp",
+  "inputs": {
+    "rgb": "/ascamera/camera_publisher/rgb0/image",
+    "scan": "/scan_raw",
+    "independent_odometry": "/odom_rf2o",
+    "required_lidar_transform": [
+      "base_footprint",
+      "lidar_frame"
+    ]
+  },
+  "physical_estop_status": "UNVERIFIED",
+  "native_pair_skew_ms": 150,
+  "watchdog_ms": 500
+}

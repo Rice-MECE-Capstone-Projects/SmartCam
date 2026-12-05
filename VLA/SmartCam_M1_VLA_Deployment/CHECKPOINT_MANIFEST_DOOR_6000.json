@@ -1,0 +1,14 @@
+{
+  "checkpoint": "../checkpoints/door-6000",
+  "mode": "shadow",
+  "allow_closed_loop": false,
+  "sha256": {
+    "config.json": "94dba034c60ed17693f9765c87c380ea8e32eef86315aece1d8f920619d009f3",
+    "doornav_policy.json": "4cc309a13c80bfb048598aa146bd31daa7c07651260fce56c8e9abb790a35adb",
+    "model.safetensors": "534c00164c632e14f1cd973708ab52baa7794ef956541f898a9ccdc06dc447d2",
+    "policy_postprocessor.json": "e4c96c985d60eabc6931a18868892cc233810a6025e8f486343fed76b3e76f3a",
+    "policy_postprocessor_step_0_unnormalizer_processor.safetensors": "1304f60c497c805b870f485bf4fea24e8a47db83042864141dc3f66a60beab2f",
+    "policy_preprocessor.json": "9a643a3bc014b3290f3ecd20ebdb24640b4ec5a0955551dccdc4b9575a618b9d",
+    "policy_preprocessor_step_5_normalizer_processor.safetensors": "ab48ed987c4094d558fd61ba05e720c7d4a8661b2fdde9e31bb0934e8525c9e9"
+  }
+}

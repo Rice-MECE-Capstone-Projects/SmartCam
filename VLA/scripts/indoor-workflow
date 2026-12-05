@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root="$PWD"
+out="${SMARTCAM_INDOOR_RESULTS:-$PWD/runs/indoor}"
+base="${SMARTCAM_DOOR_CHECKPOINT:-$PWD/checkpoints/door-6000}"
+status="$out/00_project_status"
+mkdir -p "$status"
+run_motion() {
+    scripts/indoor-isolate scripts/ros-env /usr/bin/python3 src/run_indoor.py "$@"
+}
+stage() {
+    local name=$1
+    shift
+    printf '%s %s started\n' "$(date -Is)" "$name" >> "$status/workflow_stages.log"
+    if "$@" > "$status/$name.log" 2>&1; then
+        printf '%s %s completed\n' "$(date -Is)" "$name" >> "$status/workflow_stages.log"
+        PYTHONPATH=src /usr/bin/python3 tools/indoor_status.py "$name" completed
+    else
+        local rc=$?
+        printf '%s %s stopped with exit %s\n' "$(date -Is)" "$name" "$rc" >> "$status/workflow_stages.log"
+        PYTHONPATH=src /usr/bin/python3 tools/indoor_status.py "$name" "stopped (exit $rc)"
+        return "$rc"
+    fi
+}
+train() {
+    local output=$1 data=$2 steps=$3 interval=$4
+    shift 4
+    local gpu_logger rc=0
+    mkdir -p "$output"
+    nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,memory.free --format=csv -l 1         >> "$output/gpu_samples.csv" &
+    gpu_logger=$!
+    scripts/model-env src/train.py --data "$data" --output "$output" --initialize "$base"         --steps "$steps" --save-every "$interval" --sampling balanced_actions "$@" || rc=$?
+    kill "$gpu_logger" 2>/dev/null || true
+    wait "$gpu_logger" 2>/dev/null || true
+    return "$rc"
+}
+convert() {
+    local name=$1
+    local target="$out/03_dataset/$name"
+    if test -f "$target/dataset_validation.json" &&
+        scripts/model-env -c 'import sys; from pathlib import Path; import json; sys.path.insert(0,"src"); from dataset import require_training_integrity; p=Path(sys.argv[1]); require_training_integrity(p,json.loads((p/"dataset_validation.json").read_text()))' "$target"; then
+        return
+    fi
+    if test -e "$target"; then
+        mv "$target" "$target.incomplete_$(date +%s%N)"
+    fi
+    CUDA_VISIBLE_DEVICES='' scripts/model-env src/dataset.py convert "$root/worlds/indoor" "$out/teacher" "$target"
+}
+render() {
+    PYTHONPATH=src:tools /usr/bin/python3 tools/indoor_report.py "$@"
+}
+has_checkpoint() {
+    test -s "$1/model/model.safetensors" && test -s "$1/trainer.pt" && test -s "$1/metrics.json"
+}
+phase=${1:-p0}
+if [[ "$phase" == p0 ]]; then
+    while systemctl --user is-active --quiet smartcam-indoor-pilot; do
+        sleep 8
+    done
+    test -f "$status/train_teacher_progress.json"
+    test -f "$status/validation_teacher_progress.json"
+    stage audit_pilot convert pilot
+    smoke="$out/05_checkpoints/pilot_100"
+    if ! has_checkpoint "$smoke/000100" || ! test -f "$smoke/train_summary.json"; then
+        resume=()
+        if has_checkpoint "$smoke/000100"; then
+            resume=(--resume "$smoke/000100")
+        elif has_checkpoint "$smoke/000050"; then
+            resume=(--resume "$smoke/000050")
+        fi
+        stage train_smoke train "$smoke" "$out/03_dataset/pilot" 100 50 --mode smoke "${resume[@]}"
+    fi
+    stage pilot_language_probe scripts/model-env src/indoor_language_probe.py \
+        --checkpoint "$smoke/000100/model" --episode "$out/demo_probe/office_10000_chair" \
+        --output "$out/06_evaluation/pilot_paired_rgb.json"
+    stage pilot_vla_closure run_motion --student "$smoke/000100/model"
+    stage baseline_p0 run_motion --baseline
+    stage oracle_p0 run_motion --oracle-video
+    stage render_p0 render --video
+elif [[ "$phase" == film ]]; then
+    while systemctl --user is-active --quiet smartcam-indoor-p0; do
+        sleep 10
+    done
+    smoke="$out/05_checkpoints/pilot_100/000100"
+    has_checkpoint "$smoke"
+    stage student_camera_retake run_motion --student "$smoke/model" --recording-retake
+    stage render_retake render --video
+elif [[ "$phase" == formal ]]; then
+    while systemctl --user is-active --quiet smartcam-indoor-p0 ||
+        systemctl --user is-active --quiet smartcam-indoor-film; do
+        sleep 15
+    done
+    has_checkpoint "$out/05_checkpoints/pilot_100/000100"
+    test -f "$out/05_checkpoints/pilot_100/train_summary.json"
+    find "$out/student_p0" -mindepth 2 -maxdepth 2 -name episode.json -print -quit | grep -q .
+    stage teacher_scale run_motion --pilot 25 --validation 4
+    stage audit_full convert full
+    full="$out/05_checkpoints/formal"
+    for steps in 1000 3000 6000; do
+        if has_checkpoint "$(printf '%s/%06d' "$full" "$steps")"; then
+            continue
+        fi
+        resume=()
+        latest=$(find "$full" -mindepth 1 -maxdepth 1 -type d -name '[0-9][0-9][0-9][0-9][0-9][0-9]' -print 2>/dev/null | sort | tail -n 1 || true)
+        if [[ -n "$latest" ]] && has_checkpoint "$latest"; then
+            resume=(--resume "$latest")
+        fi
+        stage "train_$steps" train "$full" "$out/03_dataset/full" "$steps" 1000 "${resume[@]}"
+        if [[ "$steps" != 1000 ]] && ! PYTHONPATH=src /usr/bin/python3 - "$full" "$steps" <<'PY'
+import json
+from pathlib import Path
+import sys
+root=Path(sys.argv[1])
+current=int(sys.argv[2])
+metrics={int(p.parent.name):json.loads(p.read_text())['validation_loss']
+         for p in root.glob('[0-9]*/metrics.json')}
+raise SystemExit(metrics[current] > min(v for step,v in metrics.items() if step < current)*1.20)
+PY
+        then
+            printf '%s validation loss regressed by more than 20%%; training stopped\n' "$(date -Is)" >> "$status/workflow_stages.log"
+            break
+        fi
+    done
+    for snapshot in "$full"/00{1000,3000,6000}; do
+        if has_checkpoint "$snapshot"; then
+            step="${snapshot##*/}"
+            stage "validation_$step" run_motion --evaluate "$snapshot/model" --eval-split validation \
+                --test-count 4 --evaluation-group "selection_$step"
+        fi
+    done
+    chosen=$(PYTHONPATH=src /usr/bin/python3 - "$full" "$out" <<'PY'
+import json
+from pathlib import Path
+import sys
+from common import atomic_json, digest
+root=Path(sys.argv[1])
+results=Path(sys.argv[2])
+metrics = {}
+for path in root.glob("[0-9]*/metrics.json"):
+    step = path.parent.name
+    directory = results / f"selection_{step}"
+    episodes = [json.loads(file.read_text()) for file in directory.glob("*/episode.json")]
+    if len(episodes) != 4:
+        continue
+    metrics[path.parent] = {
+        "navigation_successes": sum(e["outcome"] == "success" for e in episodes),
+        "episodes_with_intervention_or_collision": sum(bool(e.get("interventions") or e.get("collision")) for e in episodes),
+        "validation_losses": json.loads(path.read_text())["validation_loss"],
+    }
+chosen = min(metrics, key=lambda p: (-metrics[p]["navigation_successes"],
+                                     metrics[p]["episodes_with_intervention_or_collision"],
+                                     metrics[p]["validation_losses"])) / "model"
+atomic_json(results/"06_evaluation/frozen_selection.json",
+            {"criterion":"validation successes, safety outcomes, then validation loss", "checkpoint":str(chosen),
+             "weights_sha256":digest(chosen/"model.safetensors"),
+             "validation_results":{p.name:v for p,v in metrics.items()},
+             "success_thresholds":{"surface_distance_m":[0.30,0.60],"max_heading_error_deg":20,"stop_dwell_s":2}})
+print(chosen)
+PY
+)
+    stage student_test run_motion --evaluate "$chosen"
+    stage safety_cases run_motion --safety-cases "$chosen"
+    stage baseline_test run_motion --evaluate "$base" --evaluation-group baseline_final
+    stage render_final render --video
+else
+    printf 'Unknown phase %s\n' "$phase" >&2
+    exit 2
+fi

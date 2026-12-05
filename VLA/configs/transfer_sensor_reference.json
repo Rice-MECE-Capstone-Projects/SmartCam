@@ -1,0 +1,9 @@
+{
+  "archived_frame_id": "ascamera_color_0",
+  "width_px": 640,
+  "fx_px": 582.4006958007812,
+  "cx_px": 321.3003845214844,
+  "stress_directional_light_multiplier": 0.85,
+  "stress_wheel_traction_multiplier": 0.85,
+  "physical_traction_calibration": "UNVERIFIED"
+}

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root="$PWD"
+out="${SMARTCAM_INDOOR_RESULTS:-$PWD/runs/indoor}"
+status="$out/00_project_status"
+mkdir -p "$status"
+data="$out/03_dataset/recovery_v2"
+old="$out/05_checkpoints/formal"
+init="$old/001000/model"
+new="$out/05_checkpoints/recovery_v2"
+original="${SMARTCAM_DOOR_CHECKPOINT:-$PWD/checkpoints/door-6000}"
+stage() {
+    local name=$1
+    shift
+    printf '%s %s started\n' "$(date -Is)" "$name" >> "$status/round2_stages.log"
+    if "$@" >> "$status/$name.log" 2>&1; then
+        printf '%s %s completed\n' "$(date -Is)" "$name" >> "$status/round2_stages.log"
+        PYTHONPATH=src /usr/bin/python3 tools/indoor_status.py "$name" completed
+        return
+    else
+        local rc=$?
+        printf '%s %s stopped (exit %s)\n' "$(date -Is)" "$name" "$rc" >> "$status/round2_stages.log"
+        PYTHONPATH=src /usr/bin/python3 tools/indoor_status.py "$name" "stopped (exit $rc)"
+        return "$rc"
+    fi
+}
+motion() {
+    scripts/indoor-isolate scripts/ros-env /usr/bin/python3 src/indoor_round2.py "$@"
+}
+train() {
+    local steps=$1 resume=() newest gpu_logger rc=0
+    mkdir -p "$new"
+    newest=$(find "$new" -mindepth 1 -maxdepth 1 -name '[0-9][0-9][0-9][0-9][0-9][0-9]' -type d | sort | tail -n1)
+    if [[ -n "$newest" ]]; then resume=(--resume "$newest"); fi
+    nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,memory.free --format=csv -l 1 >> "$new/gpu_samples.csv" &
+    gpu_logger=$!
+    scripts/model-env src/train.py --data "$data" --output "$new" --steps "$steps" --save-every 1000 \
+        --initialize "$init" --sampling object_actions "${resume[@]}" || rc=$?
+    kill "$gpu_logger" 2>/dev/null || true
+    wait "$gpu_logger" 2>/dev/null || true
+    return "$rc"
+}
+while systemctl --user is-active --quiet smartcam-indoor-swept-regression; do sleep 12; done
+test -f "$out/06_evaluation/paired_guard.json"
+if ! test -f "$out/06_evaluation/diagnostics_v2/diagnostics.json"; then
+    stage round2_modalities env PYTHONPATH=src scripts/model-env tools/indoor_diagnostics.py \
+        "$original" "$out/05_checkpoints/pilot_100/000100/model" "$old/001000/model" "$old/003000/model"
+fi
+if ! test -f "$data/dataset_validation.json"; then
+    stage round2_collect motion collect
+    stage round2_convert scripts/model-env src/dataset.py convert "$root/worlds/indoor_recovery" "$out/teacher_recovery" "$data"
+fi
+for step in 1000 3000 6000; do
+    name=$(printf '%06d' "$step")
+    if ! test -f "$new/$name/metrics.json"; then
+        stage "round2_train_$step" train "$step"
+    fi
+    stage "round2_validate_$step" motion validate --checkpoint "$new/$name/model" --group "round2_val_$name" --count 8
+    if [[ "$step" != 1000 ]] && ! PYTHONPATH=src /usr/bin/python3 tools/indoor_round2_report.py continue "$step"; then
+        break
+    fi
+done
+chosen=$(PYTHONPATH=src /usr/bin/python3 tools/indoor_round2_report.py select)
+stage round2_student motion test --checkpoint "$chosen" --group student_round2 --film
+stage round2_oracle motion oracle --group oracle_round2 --film
+for name in door6000 indoor100 indoor1000 indoor3000; do
+    case "$name" in
+        door6000) checkpoint="$original";;
+        indoor100) checkpoint="$out/05_checkpoints/pilot_100/000100/model";;
+        indoor1000) checkpoint="$old/001000/model";;
+        indoor3000) checkpoint="$old/003000/model";;
+    esac
+    stage "round2_compare_$name" motion test --checkpoint "$checkpoint" --group "round2_compare_$name" --count 12
+done
+stage round2_report /usr/bin/env PYTHONPATH=src:tools /usr/bin/python3 tools/indoor_round2_report.py report
