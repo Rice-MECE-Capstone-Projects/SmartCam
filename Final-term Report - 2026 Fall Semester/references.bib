@@ -1,62 +1,126 @@
 @article{Cadena2016,
-  author={Cadena, Cesar and others},
-  journal={IEEE Transactions on Robotics}, 
-  title={Past, Present, and Future of Simultaneous Localization and Mapping: Toward the Robust-Perception Age}, 
-  year={2016},
-  volume={32},
-  number={6},
-  pages={1309-1332}
+  author = {Cadena, Cesar and Carlone, Luca and Carrillo, Henry and Latif, Yasir and Scaramuzza, Davide and Neira, Jose and Reid, Ian and Leonard, John J.},
+  title = {Past, Present, and Future of Simultaneous Localization and Mapping: Toward the Robust-Perception Age},
+  journal = {IEEE Transactions on Robotics},
+  year = {2016}, volume = {32}, number = {6}, pages = {1309--1332},
+  doi = {10.1109/TRO.2016.2624754}
 }
 
 @book{Thrun2005,
-  author={Thrun, Sebastian and Burgard, Wolfram and Fox, Dieter},
-  title={Probabilistic Robotics},
-  publisher={MIT Press},
-  year={2005}
-}
-
-@article{Macenski2021,
-  author={Macenski, Steve and others},
-  title={SLAM Toolbox: Unified 2D SLAM for the ROS 2 Ecosystem},
-  journal={Journal of Open Source Software},
-  year={2021},
-  volume={6},
-  number={61},
-  pages={2783}
-}
-
-@article{Dellaert2017,
-  author={Dellaert, Frank and Kaess, Michael},
-  title={Factor Graphs for Robot Perception},
-  journal={Foundations and Trends in Robotics},
-  year={2017},
-  volume={6},
-  number={1-2},
-  pages={1-139}
-}
-
-@article{Quigley2009,
-  author={Quigley, Morgan and Conley, Ken and Gerkey, Brian and Faust, Josh and Foote, Tully and Leibs, Jeremy and Berger, Eric and Wheeler, Rob and Ng, Andrew Y.},
-  title={ROS: An Open-Source Robot Operating System},
-  journal={IEEE International Conference on Robotics and Automation Workshop on Open Source Software},
-  year={2009}
+  author = {Thrun, Sebastian and Burgard, Wolfram and Fox, Dieter},
+  title = {Probabilistic Robotics},
+  publisher = {MIT Press}, year = {2005}
 }
 
 @article{Fox1997,
-  author={Fox, Dieter and Burgard, Wolfram and Thrun, Sebastian},
-  title={The Dynamic Window Approach to Collision Avoidance},
-  journal={IEEE Robotics and Automation Magazine},
-  year={1997}
+  author = {Fox, Dieter and Burgard, Wolfram and Thrun, Sebastian},
+  title = {The Dynamic Window Approach to Collision Avoidance},
+  journal = {IEEE Robotics \& Automation Magazine},
+  year = {1997}, volume = {4}, number = {1}, pages = {23--33},
+  doi = {10.1109/100.580977}
 }
 
-@article{shukor2025smolvla,
-  title   = {SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics},
-  author  = {Shukor, Mustafa and Aubakirova, Dana and Capuano, Francesco and
-             Kooijmans, Pepijn and Palma, Steven and Zouitine, Adil and
-             Aractingi, Michel and Pascal, Caroline and Russi, Martino and
-             Marafioti, Andres and Alibert, Simon and Cord, Matthieu and
-             Wolf, Thomas and Cadene, Remi},
-  journal = {arXiv preprint arXiv:2506.01844},
-  year    = {2025},
-  url     = {https://arxiv.org/abs/2506.01844}
+@article{Macenski2021,
+  author = {Macenski, Steve and Jambrecic, Ivona},
+  title = {{SLAM Toolbox}: {SLAM} for the Dynamic World},
+  journal = {Journal of Open Source Software},
+  year = {2021}, volume = {6}, number = {61}, pages = {2783},
+  doi = {10.21105/joss.02783}
 }
+
+@misc{GTSAM,
+  author = {{Georgia Tech Borg Lab}},
+  title = {{GTSAM}: Georgia Tech Smoothing and Mapping},
+  howpublished = {Software documentation},
+  url = {https://gtsam.org/}
+}
+
+@misc{RobotLocalization,
+  author = {{Charles River Analytics}},
+  title = {{robot\_localization}: Nonlinear State Estimation for {ROS}},
+  howpublished = {{ROS 2} source and documentation},
+  url = {https://github.com/cra-ros-pkg/robot_localization}
+}
+
+@article{ROS2,
+  author = {Macenski, Steven and Foote, Tully and Gerkey, Brian and Lalancette, Chris and Woodall, William},
+  title = {Robot Operating System 2: Design, Architecture, and Uses in the Wild},
+  journal = {Science Robotics},
+  year = {2022}, volume = {7}, number = {66}, pages = {eabm6074},
+  doi = {10.1126/scirobotics.abm6074}
+}
+
+@misc{Zenoh,
+  author = {{Eclipse Foundation}},
+  title = {Eclipse {Zenoh}},
+  howpublished = {Protocol documentation},
+  url = {https://zenoh.io/}
+}
+
+@misc{Tailscale,
+  author = {{Tailscale}},
+  title = {What Is {Tailscale}?},
+  howpublished = {Documentation},
+  url = {https://tailscale.com/kb/1151/what-is-tailscale}
+}
+
+@inproceedings{Gazebo,
+  author = {Koenig, Nathan and Howard, Andrew},
+  title = {Design and Use Paradigms for Gazebo, an Open-Source Multi-Robot Simulator},
+  booktitle = {Proc. IEEE/RSJ Int. Conf. Intelligent Robots and Systems (IROS)},
+  year = {2004}, volume = {3}, pages = {2149--2154},
+  doi = {10.1109/IROS.2004.1389727}
+}
+
+@misc{PPO,
+  author = {Schulman, John and Wolski, Filip and Dhariwal, Prafulla and Radford, Alec and Klimov, Oleg},
+  title = {Proximal Policy Optimization Algorithms},
+  year = {2017}, howpublished = {arXiv:1707.06347},
+  url = {https://arxiv.org/abs/1707.06347}
+}
+
+@inproceedings{SAC,
+  author = {Haarnoja, Tuomas and Zhou, Aurick and Abbeel, Pieter and Levine, Sergey},
+  title = {Soft Actor-Critic: Off-Policy Maximum Entropy Deep Reinforcement Learning with a Stochastic Actor},
+  booktitle = {Proc. Int. Conf. Machine Learning (ICML)},
+  year = {2018}, volume = {80}, pages = {1861--1870},
+  url = {https://proceedings.mlr.press/v80/haarnoja18b.html}
+}
+
+@inproceedings{TD3,
+  author = {Fujimoto, Scott and van Hoof, Herke and Meger, David},
+  title = {Addressing Function Approximation Error in Actor-Critic Methods},
+  booktitle = {Proc. Int. Conf. Machine Learning (ICML)},
+  year = {2018}, volume = {80}, pages = {1587--1596},
+  url = {https://proceedings.mlr.press/v80/fujimoto18a.html}
+}
+
+@misc{LeRobot,
+  author = {{Hugging Face}},
+  title = {{LeRobot}: Making {AI} for Robotics More Accessible with End-to-End Learning},
+  howpublished = {Software repository},
+  url = {https://github.com/huggingface/lerobot}
+}
+
+@misc{shukor2025smolvla,
+  title = {{SmolVLA}: A Vision-Language-Action Model for Affordable and Efficient Robotics},
+  author = {Shukor, Mustafa and Aubakirova, Dana and Capuano, Francesco and Kooijmans, Pepijn and Palma, Steven and Zouitine, Adil and Aractingi, Michel and Pascal, Caroline and Russi, Martino and Marafioti, Andres and Alibert, Simon and Cord, Matthieu and Wolf, Thomas and Cadene, Remi},
+  year = {2025}, howpublished = {arXiv:2506.01844},
+  url = {https://arxiv.org/abs/2506.01844}
+}
+
+@misc{hiwonderMentorPiMotion,
+  author = {{Hiwonder}},
+  title = {{MentorPi} Motion Control Lesson},
+  howpublished = {MentorPi documentation},
+  url = {https://docs.hiwonder.com/projects/MentorPi/en/latest/docs/4.motion_control_lesson.html}
+}
+
+@inproceedings{jaimez2016rf2o,
+  author = {Jaimez, Mariano and Monroy, Javier G. and Gonz{\'a}lez-Jim{\'e}nez, Javier},
+  title = {Planar Odometry from a Radial Laser Scanner: A Range Flow-Based Approach},
+  booktitle = {Proc. IEEE Int. Conf. Robotics and Automation (ICRA)},
+  year = {2016}, pages = {4479--4485},
+  doi = {10.1109/ICRA.2016.7487647}
+}
+

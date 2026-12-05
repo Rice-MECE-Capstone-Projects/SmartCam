@@ -1,0 +1,295 @@
+\documentclass[journal,transmag]{IEEEtran}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{url}
+\Urlmuskip=0mu plus 1mu
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{images/}}
+
+\begin{document}
+\raggedbottom
+
+\title{SmartCam: Component Validation for Collaborative Mobile Robot Navigation}
+\author{\IEEEauthorblockN{Ashley Garcia, Chen-En Lin, Youjia Tong, Chenghao Xiang}
+\IEEEauthorblockA{Electrical \& Computer Engineering, Rice University, Houston, TX 77005 USA}}
+\markboth{Fall 2026 ELEC 594}{Garcia \MakeLowercase{\textit{et al.}}: SmartCam}
+\maketitle
+
+\begin{abstract}
+\textit{Abstract---}SmartCam investigates collaborative navigation for low-cost mobile robots in GPS-denied environments. Its proposed two-rover architecture pairs local LiDAR mapping with centralized pose-graph fusion. Component tests addressed ROS~2 communication, LiDAR mapping, wheel odometry and inertial fusion, and two learning-based navigation approaches. On one measured route, extended Kalman filtering reduced accumulated path-length error from 7.34\% to 0.341\%. In a shared 35-episode Gazebo comparison, proximal policy optimization, soft actor-critic, and twin delayed deep deterministic policy gradient succeeded in 30, 35, and 31 episodes, respectively. AutoTeacher demonstrations converted to LeRobot format supported SmolVLA fine-tuning. The frozen vision-language-action policy completed 3 of 40 held-out navigation trials, with five safety interventions and zero contacts. A separate simulation benchmark evaluated position control, and disarmed MentorPi M1 diagnostics exercised live sensing and inference. Two-rover map fusion and physical closed-loop vision-language-action navigation remain unverified.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Mobile robots, SLAM, reinforcement learning, vision-language-action models, sensor fusion.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Indoor mobile robots must navigate without reliable GPS, while odometry drift and incomplete sensor coverage constrain localization and collision avoidance. SLAM and probabilistic estimation address complementary parts of this problem~\cite{Cadena2016,Thrun2005}. The dynamic window approach is a classical example of collision-aware local control~\cite{Fox1997}. SmartCam proposes sharing local maps from two low-cost rovers. This study evaluates communication, single-rover mapping and odometry, and components of two navigation approaches. The reinforcement learning (RL) branch takes range and goal inputs. The vision-language-action (VLA) branch learns indoor object navigation from images and written instructions. Figure~\ref{fig:pipeline} distinguishes the component results from the proposed shared-map system.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize,
+    checked/.style={draw,rounded corners=1pt,fill=black!5,align=center,inner sep=4pt,text width=29mm},
+    planned/.style={checked,dashed,fill=white,text width=63mm},
+    route/.style={-{Latex[length=2mm]},semithick},
+    later/.style={route,dashed}]
+    \node[checked] (local) {Single-rover lidar SLAM\\and wheel/IMU EKF};
+    \node[checked,right=2.5mm of local] (net) {ROS 2 communication\\prototype};
+    \node[planned,below=5mm of local.south east,anchor=north] (center)
+      {Proposed two-rover integration\\Submap exchange, cross-rover constraints,\\central GTSAM fusion and map redistribution};
+    \node[checked,below left=4.5mm and 1.25mm of center.south,anchor=north east] (rl) {RL local navigation\\Simulation and demo};
+    \node[checked,below right=4.5mm and 1.25mm of center.south,anchor=north west] (vla) {VLA/PID development\\Simulation and M1 diagnostics};
+    \draw[later] (local.south) -- ([xshift=-17mm]center.north);
+    \draw[later] (net.south) -- ([xshift=17mm]center.north);
+    \draw[later] ([xshift=-17mm]center.south) -- (rl.north);
+  \end{tikzpicture}
+  \caption{SmartCam component status. Solid boxes summarize separately exercised components. Dashed paths and box denote planned integration, including map-fed RL waypoints. The VLA branch was evaluated independently.}
+  \label{fig:pipeline}
+\end{figure}
+
+\section{Methodology}
+
+\subsection{Local SLAM and proposed multi-agent fusion}
+The MentorPi configuration uses the Ceres solver plugin for SLAM Toolbox~\cite{Macenski2021}, with input \texttt{scan\_raw}. The \texttt{robot\_localization} EKF~\cite{RobotLocalization} fuses raw wheel odometry and IMU measurements to publish the \texttt{odom}-to-\texttt{base\_footprint} transform. SLAM Toolbox uses that transform with laser scans to estimate the \texttt{map}-to-\texttt{odom} correction. Depth and RGB streams were visualized. The checked mapping configuration has no depth input to the pose graph.
+
+The proposed central Jetson would receive occupancy submaps and graphs from both rovers, identify overlaps, and establish inter-robot constraints. GTSAM~\cite{GTSAM} is proposed for this distinct central factor graph. A future hub would optimize the combined graph, distribute an aligned occupancy map, and support SLAM-derived local waypoints. The repository establishes the local solver configuration. A captured parameter dump is unavailable for the measured run.
+
+\subsection{Communication and stop interfaces}
+The Jetson-to-Pi prototype moved from a point-to-point socket to ROS~2 publish/subscribe~\cite{ROS2}, with a Unix-domain socket handoff for containerized detection messages. The network design uses a Tailscale overlay and Zenoh routing to address multicast discovery constraints~\cite{Tailscale,Zenoh}. The team AEB package documents an ultrasonic teleoperation gate that publishes zero velocity at a range of 20~cm or less. This is separate from the VLA LiDAR clearance and command watchdog described below.
+
+\subsection{Reinforcement learning}
+Gazebo~\cite{Gazebo} provides simulated observations for a controller taking LiDAR sectors, relative goal information, and observed forward and angular velocities. Continuous control outputs are forward speed and yaw rate. The reward encourages goal progress and arrival while penalizing time, travel, unsafe proximity, and collision. PPO~\cite{PPO} was the original development path. The reported mixed curriculum allocated approximately 55\% of episodes to complex static scenes, 35\% to basic tasks, and 10\% to dynamic scenes. SAC~\cite{SAC} and TD3~\cite{TD3} were evaluated alongside PPO using the same observation and action spaces, reward, and simulator.
+
+\subsection{VLA training and data}
+Figure~\ref{fig:vla-xiang-architecture} shows the VLA workflow. AutoTeacher uses inflated occupancy grids, known collision geometry, and Gazebo pose to route to chairs, tables, sofas, and trash bins. It records synchronized RGB, odometry, LiDAR scans, applied actions, instructions, and outcomes. Conversion to LeRobot~\cite{LeRobot} aligns observations and actions at 4~Hz, audits episode boundaries and timing, and masks padded actions. The recovery corpus contained 200 training trajectories (9,945 frames) and 20 validation trajectories (977 frames), balanced by goal in each split. The reported split uses disjoint geometry across training, validation and test. The test has 10 unseen layouts, with 36 of 40 trials using two withheld instruction templates. Normalization uses training samples only.
+
+SmolVLA~\cite{shukor2025smolvla} receives RGB, text, and observed forward speed and yaw rate. Training on an RTX~3070 used BF16, batch size one, and a learning rate of $5\times10^{-5}$. Recovery fine-tuning initialized from the first-round indoor model and updated the action expert and projections with the vision-language backbone frozen. The action chunk spans 16 samples, or 4~s at 4~Hz. The team froze the 3,000-update Indoor checkpoint after closed-loop validation. The 6,000-update DoorNav checkpoint served separate deployment checks.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, node distance=3mm,
+      box/.style={draw,rounded corners=1pt,align=center,text width=33mm,minimum height=10mm,inner sep=2.5pt},
+      route/.style={-{Latex[length=1.8mm]},semithick}]
+    \node[box] (data) {Gazebo AutoTeacher\\RGB, odom, scan, action};
+    \node[box,right=3mm of data] (train) {LeRobot at 4 Hz\\SmolVLA fine-tuning};
+    \node[box,below=of train] (policy) {RGB, text, speed, yaw rate\\SmolVLA action};
+    \node[box,below=of data] (pid) {Pose reference and PID\\RF2O + IMU feedback};
+    \node[box,below=of pid] (gate) {Onboard watchdog\\LiDAR clearance};
+    \node[box,below=of policy] (robot) {Stock Hiwonder\\chassis controller};
+    \draw[route] (data) -- (train);
+    \draw[route] (train) -- (policy);
+    \draw[route] (policy) -- (pid);
+    \draw[route] (pid) -- (gate);
+    \draw[route] (gate) -- (robot);
+  \end{tikzpicture}
+  \caption{VLA training and deployment controller. The formal Gazebo navigation evaluation used bounded model actions and a simulator safety gate. The reference/PID path was evaluated separately.}
+  \label{fig:vla-xiang-architecture}
+\end{figure}
+
+\subsection{Reference generation and watchdog}
+A fresh denormalized action $(v,\omega)$ generates a body-frame reference over $\Delta t\leq 0.25$~s. With measured odometry pose $(\mathbf{p}_o,\theta_o)$, the target is
+\begin{align}
+  \Delta\mathbf{p}_b &= \frac{v}{\omega}
+    \begin{bmatrix}\sin(\omega\Delta t)\\1-\cos(\omega\Delta t)\end{bmatrix},
+       \quad \omega\ne 0, \\
+  \mathbf{p}_{\mathrm{ref}} &= \mathbf{p}_o+R(\theta_o)\Delta\mathbf{p}_b,\qquad
+  \theta_{\mathrm{ref}}=\theta_o+\omega\Delta t .
+\end{align}
+At $\omega=0$, $\Delta\mathbf{p}_b=(v\Delta t,0)^\top$. The PID tracks position in metres and wrapped heading in radians, with feedforward, bounded integral action, and speed and acceleration limits. A newer reference replaces the active one. Missing or stale feedback, inadequate LiDAR clearance, or an expired command lease inhibits output. RF2O scan-matched odometry~\cite{jaimez2016rf2o} supplies independent pose feedback and a frame-transformed, bias-checked IMU supplies yaw-rate feedback. The Hiwonder interface~\cite{hiwonderMentorPiMotion} converts accepted body commands into four Mecanum motor speed setpoints. That SDK interface did not expose independent wheel-speed measurements for these VLA tests.
+
+\section{Results}
+
+\subsection{Cross-host communication and single-rover mapping}
+Team demonstrations support cross-host ROS~2 message exchange and document the Tailscale/Zenoh design. A transport-specific DDS/Zenoh comparison and synchronized latency, throughput, and packet-loss measurements were unavailable. One later physical VLA commissioning attempt also lacked the required exclusive DDS peer.
+
+Figure~\ref{fig:slam_map} shows the lidar occupancy map and selected odometry traces. The physical test perimeter was 240~in (6.096~m). Accumulated path lengths were 5.6483~m for raw wheel odometry and 6.0752~m after EKF fusion. The absolute percentage error, $100|\hat{L}-L|/L$, is 7.34\% and 0.341\%, respectively, using the displayed distances. This metric compares total traveled distance on one route. ATE, RPE, and geometric map accuracy require spatial reference data and were not measured here. The underlying bag was unavailable for replay.
+
+\begin{figure*}[!t]
+  \centering
+  \begin{minipage}[b]{.175\textwidth}\centering
+    \includegraphics[width=\linewidth]{slam_map_panel.png}\\[-1pt]
+    \footnotesize (a) Occupancy map
+  \end{minipage}\hfill
+  \begin{minipage}[b]{.395\textwidth}\centering
+    \includegraphics[width=\linewidth]{slam_yaw_panel.png}\\[-1pt]
+    \footnotesize (b) Yaw rate (rad/s)
+  \end{minipage}\hfill
+  \begin{minipage}[b]{.405\textwidth}\centering
+    \includegraphics[width=\linewidth]{slam_position_panel.png}\\[-1pt]
+    \footnotesize (c) Odometry-frame position (m) versus time (s)
+  \end{minipage}
+  \caption{Single-rover mapping and sensor plots, cropped from the recorded dashboard. Panel (b) shows EKF, wheel odometry, and IMU yaw rates. Panel (c) shows raw and filtered $x$ and $y$ positions.}
+  \label{fig:slam_map}
+\end{figure*}
+
+\subsection{RL navigation and sector comparison}
+The PPO baseline reached 14/14 goals across seven categories with two trials each. Separate development evaluations reported 5/6 on selected harder sets. Tables~\ref{tab:lidar-one} and~\ref{tab:lidar-two} show one- and two-obstacle sector tests. The current policy uses 24 sectors. At 4 sectors, every trial failed in both scenes.
+
+\begin{table}[H]
+\centering
+\caption{LiDAR sector counts in one-obstacle simulation. Each row has five trials. C and T count collisions and timeouts. $L$, $d$, and $c$ are mean path length, final goal distance, and clearance in metres.}
+\label{tab:lidar-one}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+Sectors & Pass & C & T & Steps & L & d & c\\
+\midrule
+24 & 5 & 0 & 0 & 76.4 & 3.173 & 0.236 & 0.371\\
+12 & 5 & 0 & 0 & 75.6 & 3.250 & 0.229 & 0.414\\
+8 & 2 & 3 & 0 & 54.6 & 2.011 & 0.953 & 0.168\\
+6 & 2 & 3 & 0 & 56.2 & 2.102 & 0.945 & 0.237\\
+4 & 0 & 1 & 4 & 101.2 & 4.059 & 0.793 & 0.548\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{LiDAR sector counts in two-obstacle simulation. Each row has five trials. Metrics follow Table~\ref{tab:lidar-one}.}
+\label{tab:lidar-two}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+Sectors & Pass & C & T & Steps & L & d & c\\
+\midrule
+24 & 4 & 0 & 1 & 110.2 & 4.646 & 0.250 & 0.262\\
+12 & 4 & 0 & 1 & 110.4 & 4.691 & 0.255 & 0.301\\
+8 & 3 & 1 & 1 & 97.4 & 4.044 & 0.991 & 0.323\\
+6 & 3 & 1 & 1 & 98.2 & 4.064 & 1.040 & 0.371\\
+4 & 0 & 1 & 4 & 101.4 & 4.043 & 1.781 & 0.406\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The comparison used the same 35 episodes for each algorithm (five per category), 30,720 training steps, and terminal assistance disabled (Table~\ref{tab:rl-algorithm-comparison}). PPO succeeded in all five single-obstacle, two-obstacle, clear-path, and moving-obstacle episodes. It reached 3/5 in both three-obstacle and wide-gate scenes and 4/5 with staggered obstacles. SAC had the most successes on this fixed set. PPO remained the development baseline and was used for the low-speed physical demonstration with static obstacles.
+
+\begin{table}[H]
+\centering
+\caption{RL algorithms on the shared 35-episode Gazebo test. Successful path length is averaged over completed runs.}
+\label{tab:rl-algorithm-comparison}
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Metric & PPO & SAC & TD3\\
+\midrule
+Policy & On-policy & Off-policy & Off-policy\\
+Actions & Stochastic & Stochastic & Deterministic\\
+Actor parameters & 6,276 & 6,404 & 6,274\\
+Training steps & 30,720 & 30,720 & 30,720\\
+Training time (h) & 14.19 & 13.87 & 14.80\\
+Success & 30/35 & 35/35 & 31/35\\
+Collisions & 5 & 0 & 1\\
+Timeouts & 0 & 0 & 3\\
+Mean episode steps & 89.7 & 114.9 & 134.4\\
+Mean successful path (m) & 4.00 & 4.42 & 4.23\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Short gaps in physical scans were filled with the nearer adjacent valid reading. Disabling the driver filter increased the median valid-beam fraction from 85.7\% to 95.6\% in a stationary comparison. This diagnostic measures input coverage.
+
+\subsection{Gazebo VLA trials and model selection}
+The 1,000-, 3,000-, and 6,000-update recovery checkpoints achieved 1/8, 3/8, and 2/8 closed-loop validation successes, with imitation losses of 0.3557, 0.4333, and 0.3746 (Fig.~\ref{fig:vla-xiang-training}). The 3,000-update checkpoint had the best closed-loop score. The lowest imitation loss occurred at 1,000 updates.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=.84\textwidth]{vla_xiang_training_latency.pdf}
+  \caption{Recovery checkpoint selection and timing evidence. (a) Imitation loss and (b) eight closed-loop validation runs per checkpoint. (c) Gazebo request-to-reply time and physical shadow GPU time use different timing boundaries.}
+  \label{fig:vla-xiang-training}
+\end{figure*}
+
+Held-out success required facing the nearest requested object within $20^\circ$ at 0.30--0.60~m surface clearance and dwelling for 2~s with commanded and measured speed magnitudes below 0.02~m/s and 0.05~rad/s, with no contact or intervention. Only six episodes entered the aligned target band, and three passed the full criterion (Table~\ref{tab:vla-xiang-formal}). The same-scene check timed out on all four instructions. These observations isolate a bottleneck before the terminal dwell and show incomplete conversion from alignment to success. They do not isolate the effects of language, visual recognition, unfamiliar geometry, and stopping. AutoTeacher was reported to pass all 40 matched runs. Known target locations, simulator pose, and an occupancy planner give it information unavailable to the learned policy, so it serves as a privileged reference.
+
+\begin{table}[H]
+\centering
+\caption{Outcomes on held-out layouts with the frozen Indoor policy. Guard interventions count as failures.}
+\label{tab:vla-xiang-formal}
+\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Target & Trials & Pass & Timeout & Guard & Contact\\
+\midrule
+Chair & 10 & 0 & 9 & 1 & 0\\
+Table & 10 & 0 & 9 & 1 & 0\\
+Sofa & 10 & 2 & 7 & 1 & 0\\
+Trash bin & 10 & 1 & 7 & 2 & 0\\
+\midrule
+Total & 40 & 3 & 32 & 5 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across 4,634 Gazebo replies, RTX~3070 request-to-reply latency was 117.1/129.1/133.0~ms at P50/P95/P99. Figure~\ref{fig:vla-xiang-success} shows a held-out trash-bin success: 1.37~m of simulated travel, 0.583~m final surface clearance, $1.07^\circ$ final heading error, and a 2.0~s stop. The presentation's selected sofa clip uses a different 600-update development checkpoint.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=.75\textwidth]{vla_xiang_gazebo_success.pdf}
+  \caption{Held-out trash-bin success with the frozen Indoor checkpoint. (a) Synchronized Gazebo views and (b) recorded path in simulator coordinates, in metres.}
+  \label{fig:vla-xiang-success}
+\end{figure*}
+
+\subsection{Gazebo chassis tracking}
+The manuscript benchmark reports 6/10 timed open-loop passes and 10/10 each for PD and PID on a holonomic Gazebo proxy. A pass required 5~cm and $5^\circ$ terminal tolerances, a 2~s stationary dwell, and zero contacts. The reported worst position/heading errors were 17.38~cm/$16.65^\circ$, 2.05~cm/$2.26^\circ$, and 1.97~cm/$2.22^\circ$, respectively. Figure~\ref{fig:vla-xiang-pid} shows a representative PID trace. The presentation separately reports seven successful PID validations. Per-trial records were unavailable to establish how the two counts relate.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=.84\textwidth]{vla_xiang_gazebo_pid.pdf}
+  \caption{Representative Gazebo pose-stop PID trial for the chassis proxy. Dashed curves are commands and solid curves in (a) and (b) are simulator feedback. Panel (c) shows position error.}
+  \label{fig:vla-xiang-pid}
+\end{figure*}
+
+\subsection{MentorPi integration and transfer checks}
+\emph{Native disarmed diagnostics.} The onboard ROS~2 package ran in the M1 container with the stock controller and serial driver retained. The 20~s acquisition on December 4 recorded 248 RGB frames at 12.40~Hz, with a maximum inter-frame gap of 91.05~ms. All 400 feedback checks met the configured 500~ms freshness criterion for RF2O, IMU, and LiDAR. The maximum RF2O gap was 200.65~ms. Native time stamps showed an approximately 9.4~h clock offset between hosts, preventing a direct cross-host latency estimate. RF2O fluctuated at zero command (Fig.~\ref{fig:vla-xiang-native}). The receiver recorded 1,912 aggregate UDP receive-buffer errors. An application packet-loss rate was unavailable.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=.84\textwidth]{vla_xiang_m1_readonly.pdf}
+  \caption{Physical MentorPi diagnostics with actuation inhibited. (a) Real camera frame from the Chair shadow diagnostic. (b) RGB intervals and (c) RF2O relative scan pose from a separate native acquisition. The RF2O trace is stationary diagnostic variation.}
+  \label{fig:vla-xiang-native}
+\end{figure*}
+
+\emph{Physical shadow and isolated chain.} Of 227 live Chair inference requests, 221 were timely, with GPU P50/P95 of 115.0/123.9~ms and zero applied motion commands. A later manually stopped run returned 56/57 timely replies at 122.0~ms GPU P95. Continuous readiness was not established. In the isolated production ROS~2 chain, Door and Chair produced bounded nonzero publications over 19.92~s and 19.90~s, respectively, between first and last such publication. These runs used stationary fixtures and the stock controller callback with no physical actuator endpoint.
+
+\emph{Physical closed loop.} Two supervised Chair attempts ended before any motion command: one lacked an exclusive DDS peer, and one had no fresh in-limit policy reference. The native zero-command session exercised sensing and command inhibition. Actual moving-stop latency, braking distance, and physical closed-loop VLA navigation remain unverified. The five Gazebo guard interventions validate simulator behavior only.
+
+\subsection{Multi-rover integration}
+The evidence covers single-rover LiDAR mapping, local sensor fusion, and communication demonstrations. Online cross-rover landmark matching, central GTSAM fusion, merged-map redistribution, and SLAM-driven waypoints remain planned.
+
+\section{Discussion}
+The EKF comparison supports path-length improvement on one course. Pose and map accuracy require an external trajectory reference, repeated loops, and aligned time stamps. Controlled DDS and Zenoh tests with synchronized clocks could characterize network performance. The AEB demonstration and VLA gates establish command handling at component scale. Moving-stop performance on the M1 remains open.
+
+SAC's lead on the shared test warrants comparison across layouts, seeds, and hardware. PPO's physical demo reflects its earlier development. To investigate VLA failures, future evaluations could vary language and geometry independently and annotate acquisition, alignment, and stopping. Transfer requires clock synchronization, calibrated feedback, and supervised tracking and stopping before learned navigation trials.
+
+\section{Conclusion}
+SmartCam developed a ROS~2 communication prototype and a Tailscale/Zenoh network design, exercised single-rover LiDAR SLAM and wheel/IMU EKF, and compared PPO, SAC, and TD3 in Gazebo. AutoTeacher collection and LeRobot conversion supported SmolVLA fine-tuning and held-out object-navigation evaluation. The team also implemented a VLA pose-reference and PID interface and evaluated chassis tracking in a separate Gazebo benchmark. Physical M1 deployment established disarmed sensor acquisition and shadow inference, while isolated tests exercised the production command path. Supervised physical VLA motion, moving-stop acceptance, and integrated multi-rover map fusion and waypoint navigation remain open.
+
+\section*{Acknowledgment}
+The authors would like to express their sincere gratitude to Professors Jose Moreto, Nakul Garg, and Joseph Young for their guidance, support, and coordination throughout the capstone project. Their advice and encouragement greatly contributed to the development of this work.
+
+\section*{CRediT Author Statement}
+All authors contributed equally as collaborators and shared responsibility throughout the project.
+Each author played a primary role while also supporting other aspects of the work as part of a horizontal and cooperative team effort.
+
+\noindent\textbf{Ashley Garcia:} Conceptualization, SLAM Pipeline \& GTSAM Optimization, Map Merging, Methodology, Sensor Fusion, Visualization, Validation, Writing : Original Draft, Cross-Team Coordination
+
+\noindent\textbf{Chen-En Lin:} Software Development, Hardware Integration, Reinforcement Learning, Testing, Writing : Review \& Editing
+
+\noindent\textbf{Chenghao Xiang:} Conceptualization, Gazebo AutoTeacher, ROS-to-LeRobot Data Pipeline, SmolVLA Fine-Tuning and Evaluation, VLA/PID Control, MentorPi Integration, Methods, Visualization, Team Coordination
+
+\noindent\textbf{Youjia Tong:} Software Development, Wireless Communication Validation, Experimental Investigation, Validation, Obstacle Detection Integration, Reinforcement Learning, Testing, Writing : Review \& Editing
+
+All authors participated in discussions, reviewed the manuscript, and approved the final version for publication.
+
+\clearpage
+\IEEEtriggeratref{10}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
+
