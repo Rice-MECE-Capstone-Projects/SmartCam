@@ -11,7 +11,7 @@ This package contains the training, simulation, evaluation and MentorPi deployme
 | [tools/](tools/) | Dataset integrity, ablations, scoring, plotting and synchronized media export |
 | [SmartCam_M1_VLA_Deployment/](SmartCam_M1_VLA_Deployment/) | Workstation and onboard ROS 2 software, task profiles, reference generation, PID and commissioning |
 | [configs/](configs/) and [tests/](tests/) | Runtime contracts and safety, timing, tracking and geometry tests |
-| [docs/](docs/) | [Deployment guide](docs/MENTORPI.md), [results](docs/RESULTS.md), and [dataset card](docs/DATASET_CARD.md) |
+| [docs/](docs/) | [Deployment guide](docs/MENTORPI.md), [results](docs/RESULTS.md), [dataset card](docs/DATASET_CARD.md), and [Phase 7 documentation](docs/PHASE_7_DOCUMENTATION.md) |
 
 ## Environment
 
